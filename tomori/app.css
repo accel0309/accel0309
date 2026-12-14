@@ -12,7 +12,7 @@ body { font: 16px/1.5 var(--font); -webkit-text-size-adjust: 100%; overscroll-be
 button, select, input { font: inherit; color: inherit; }
 h1, h2, h3, p { margin: 0; font-size: 16px; font-weight: normal; }
 [hidden] { display: none !important; }
-#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 480px; margin: 0 auto; }
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 480px; margin: 0 auto; padding-top: env(safe-area-inset-top); }
 #top { flex: none; height: 48px; display: flex; align-items: center; gap: 4px; padding: 0 2px 0 12px; background: var(--win); border-bottom: 2px solid var(--line); }
 #top h1 { flex: 1; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #top .sub { color: var(--gray); flex: none; }
