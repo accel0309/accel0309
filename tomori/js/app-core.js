@@ -6,7 +6,7 @@
     caps: {}, col: null, uid: null, boot: 'loading', ro: true, now: T.msToWall(typeof window.__now === 'number' ? window.__now : Date.now()),
     profile: null, settings: ST.settings(null), progress: null, ignore: { series: {}, titles: {} },
     cal: {}, edits: {}, month: {}, payslip: {}, world: {}, loop: {},
-    comp: {}, calState: { state: 'idle' }, saveFail: {}, startErr: null, tab: 'home', stack: [], qYm: null, toast: null, closed: {}
+    comp: {}, synced: {}, calState: { state: 'idle' }, saveFail: {}, startErr: null, tab: 'home', stack: [], qYm: null, toast: null, closed: {}
   };
   var ME = String(CFG.me || ''), SERVER = 'Google Calendar';
   A.ME = ME; A.MIN_YM = '2026-10';
@@ -230,7 +230,7 @@
       var rec = L.reconcile(ym, doc.events, S.edits[ym], ME);
       if (!old || JSON.stringify(old.events) !== JSON.stringify(doc.events) || !old.readAt || old.readAt.slice(0, 13) !== doc.readAt.slice(0, 13)) A.save('cal-' + ym);
       if (rec) A.save('edits-' + ym);
-      S.calState = { state: 'ok', at: S.now };
+      S.calState = { state: 'ok', at: S.now }; S.synced[ym] = true;
       A.recompute(ym);
       A.renderBanner();
       return true;

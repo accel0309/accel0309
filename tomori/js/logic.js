@@ -215,13 +215,14 @@
     entries.forEach(function (x) { (byDate[x.date] || (byDate[x.date] = [])).push(x); });
     var m = { ym: ym, entries: entries, days: days, dates: Object.keys(byDate).sort(),
       doneMin: 0, planMin: 0, extDoneMin: 0, satDoneMin: 0, satDoneCount: 0, satMin: 0, satCount: 0,
-      workdays: 0, leaveDates: [], qDates: [], failCount: 0, mismatchCount: 0, goneCount: 0 };
+      workdays: 0, workdaysWithLeave: 0, leaveDates: [], qDates: [], failCount: 0, mismatchCount: 0, goneCount: 0 };
     m.dates.forEach(function (d) {
       var list = L.flagDay(byDate[d]), r = L.dayCalc(d, list, settings, nowW);
       r.list = list; days[d] = r;
       m.doneMin += r.doneMin; m.planMin += r.frameMin; m.extDoneMin += r.extDoneMin;
       m.satDoneMin += r.satDoneMin; m.satDoneCount += r.satDoneCount; m.satMin += r.satMin; m.satCount += r.satCount;
       if (r.workDone) m.workdays++;
+      if (r.workDone || (r.leave && d <= nowW.slice(0, 10))) m.workdaysWithLeave++;      // 有休の日も入れる数え方（D-10）
       if (r.leave) m.leaveDates.push(d);
       if (r.q) m.qDates.push(d);
       m.failCount += r.fail; m.mismatchCount += r.mismatch; m.goneCount += r.gone;
@@ -373,6 +374,142 @@
       if (!!ed.mismatch !== mm) { ed.mismatch = mm; changed = true; }
     });
     return changed;
+  };
+
+  /* ---------- F 給料明細（宝箱） ---------- */
+  // 言い換え表（称号・明細の章 4）。元の名前は 空白・「・」・「非課税」を外した形で当てる。表に無ければ元の名前だけ
+  var PAY_WORDS = {
+    '基本給': '報酬の金貨', '処遇改善手当': '支援の加護', '普通残業': '夜の戦利品', '役職手当': '隊長の勲章', '食事手当': '兵糧代', '通勤手当': '旅の路銀',
+    '健康保険': '治療院の会費', '厚生年金': '長旅の積み立て', '雇用保険': 'ギルドの備え', '子ども子育て支援金': '若き芽の支援金', '所得税': '王国の税', '住民税': '町の税',
+    '差引支給額': '持ち帰りの金貨', '出勤日数': 'クエストの日数', '有給残日数': '回復ポーションの残り',
+    '支給合計': '宝の合計', '控除合計': '納めた分の合計', '課税合計': '税のかかる宝', '休日出勤手当': '休日の特別クエスト', '深夜手当': '月夜の手当', '賞与': '特別な宝箱',
+    '年末調整': '年の終わりの精算', '介護保険': '長寿の会の会費', '欠勤控除': 'お休みの差し引き', '有給取得日数': '使ったポーション', '締日': '冒険の区切り', '支給日': '宝箱の届く日'
+  };
+  L.payKey = function (name) { return String(name == null ? '' : name).replace(/[\s　・･·]/g, '').replace(/非課税/g, '').replace(/[（(][^（()）]*[）)]$/, ''); };
+  L.payWord = function (name) { var k = L.payKey(name); return Object.prototype.hasOwnProperty.call(PAY_WORDS, k) ? PAY_WORDS[k] : null; };
+  L.OT_KEY = '普通残業';
+  function numOrNull(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    var t = String(v).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[−ー―△▲]/g, '-').replace(/[^\d.\-]/g, '');
+    var n = Number(t);
+    return /\d/.test(t) && isFinite(n) ? n : null;
+  }
+  L.num = numOrNull;
+  function ymdOrNull(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && +v.slice(5, 7) >= 1 && +v.slice(5, 7) <= 12 && +v.slice(8, 10) >= 1 && +v.slice(8, 10) <= L.daysInMonth(v.slice(0, 7)) ? v : null; }
+  function ymOrNull(v) { return typeof v === 'string' && /^\d{4}-\d{2}/.test(v) && +v.slice(5, 7) >= 1 && +v.slice(5, 7) <= 12 ? v.slice(0, 7) : null; }
+  function slipRows(a) {
+    return (Array.isArray(a) ? a : []).map(function (x) { return { name: String((x && x.name) == null ? '' : x.name).trim().slice(0, 30), amount: numOrNull(x && x.amount) }; })
+      .filter(function (x) { return x.name || x.amount != null; }).slice(0, 40);
+  }
+  // 読み取り結果・入力した形を、B-6 の形にそろえる（読めない欄は null のまま）
+  L.slipNorm = function (d) {
+    d = d && typeof d === 'object' ? d : {};
+    return { payMonth: ymOrNull(d.payMonth), payDate: ymdOrNull(d.payDate), cutoff: ymdOrNull(d.cutoff), workdays: numOrNull(d.workdays), leaveRemain: numOrNull(d.leaveRemain),
+      pay: slipRows(d.pay), deduct: slipRows(d.deduct), payTotal: numOrNull(d.payTotal), deductTotal: numOrNull(d.deductTotal), net: numOrNull(d.net) };
+  };
+  // 2回に分けて読んだ時に合わせる（同じ名前・同じ金額の行は1回）
+  L.slipMerge = function (a, b) {
+    var out = {}, k;
+    ['payMonth', 'payDate', 'cutoff', 'workdays', 'leaveRemain', 'payTotal', 'deductTotal', 'net'].forEach(function (f) { out[f] = a[f] != null ? a[f] : b[f]; });
+    ['pay', 'deduct'].forEach(function (g) {
+      var seen = {}; out[g] = [];
+      a[g].concat(b[g]).forEach(function (x) { k = L.payKey(x.name) + '/' + x.amount; if (!seen[k]) { seen[k] = 1; out[g].push(x); } });
+    });
+    return out;
+  };
+  L.slipWorkMonth = function (payMonth, cutoff) { return cutoff ? cutoff.slice(0, 7) : L.addMonths(payMonth, -1); };     // 対象月＝締日の月。無ければ前の月
+  L.slipCutoff = function (payMonth, cutoff) { return cutoff || L.lastDay(L.addMonths(payMonth, -1)); };
+  function sumRows(a) { var t = 0; (a || []).forEach(function (x) { t += x.amount || 0; }); return t; }
+  L.sumRows = sumRows;
+  // F-3 足し算のチェック。合わない行だけ返す（diff＝足し算 − 明細の数字）
+  L.slipSums = function (s) {
+    var bad = [], p = sumRows(s.pay), d = sumRows(s.deduct);
+    if (s.payTotal != null && p !== s.payTotal) bad.push({ what: 'pay', label: '支給の合計', calc: p, slip: s.payTotal, diff: p - s.payTotal });
+    if (s.deductTotal != null && d !== s.deductTotal) bad.push({ what: 'deduct', label: '控除の合計', calc: d, slip: s.deductTotal, diff: d - s.deductTotal });
+    var pt = s.payTotal != null ? s.payTotal : p, dt = s.deductTotal != null ? s.deductTotal : d;
+    if (s.net != null && pt - dt !== s.net) bad.push({ what: 'net', label: '差引支給額', calc: pt - dt, slip: s.net, diff: pt - dt - s.net });
+    return bad;
+  };
+  // 保存する形（B-6）。空の合計は足し算で埋める
+  L.slipDoc = function (s, photos, savedAt, readBy) {
+    var rows = function (a) { return a.filter(function (x) { return x.name && x.amount != null; }).map(function (x) { return { name: x.name, amount: x.amount }; }); };
+    var pay = rows(s.pay), ded = rows(s.deduct), pt = s.payTotal != null ? s.payTotal : sumRows(pay), dt = s.deductTotal != null ? s.deductTotal : sumRows(ded);
+    return { payMonth: s.payMonth, workMonth: L.slipWorkMonth(s.payMonth, s.cutoff), payDate: s.payDate || null, cutoff: L.slipCutoff(s.payMonth, s.cutoff),
+      workdays: s.workdays, leaveRemain: s.leaveRemain, pay: pay, deduct: ded, payTotal: pt, deductTotal: dt, net: s.net != null ? s.net : pt - dt,
+      photos: (photos || []).slice(0, 2), savedAt: savedAt, readBy: readBy || 'ai' };
+  };
+  L.slipOt = function (s) { var t = null; (s.pay || []).forEach(function (x) { if (L.payKey(x.name) === L.OT_KEY && x.amount != null) t = (t || 0) + x.amount; }); return t; };
+
+  // F-4-1 出勤日数。m＝対象月の計算（無ければ null）、rule＝settings.workdayRule
+  L.checkWorkdays = function (slipDays, m, rule) {
+    if (slipDays == null) return { state: 'none', why: 'noslip' };
+    if (!m) return { state: 'none', why: 'norecord' };
+    var a = m.workdays, b = m.workdaysWithLeave, out = { slip: slipDays, without: a, withLeave: b, learn: null };
+    if (rule === 'withLeave' || rule === 'withoutLeave') { out.mine = rule === 'withLeave' ? b : a; out.state = out.mine === slipDays ? 'ok' : 'ng'; return out; }
+    if (a === slipDays) { out.mine = a; out.state = 'ok'; if (b !== slipDays) out.learn = 'withoutLeave'; return out; }
+    if (b === slipDays) { out.mine = b; out.state = 'ok'; out.learn = 'withLeave'; return out; }
+    out.mine = a; out.state = 'ng'; out.both = a !== b;
+    return out;
+  };
+  // F-4-2 前の給与の月との差。変わった項目（増えた・減った・無くなった・新しい）と手取りの差
+  L.slipDiff = function (cur, prev) {
+    if (!prev) return null;
+    var items = [];
+    [['pay', '支給'], ['deduct', '控除']].forEach(function (g) {
+      var was = {}, order = [];
+      (prev[g[0]] || []).forEach(function (x) { var k = L.payKey(x.name); if (was[k] == null) order.push(k); was[k] = { name: x.name, a: (was[k] ? was[k].a : 0) + (x.amount || 0) }; });
+      var now = {}, order2 = [];
+      (cur[g[0]] || []).forEach(function (x) { var k = L.payKey(x.name); if (now[k] == null) order2.push(k); now[k] = { name: x.name, a: (now[k] ? now[k].a : 0) + (x.amount || 0) }; });
+      order2.forEach(function (k) { var b = was[k] ? was[k].a : 0; if (now[k].a !== b) items.push({ group: g[0], name: now[k].name, diff: now[k].a - b, isNew: !was[k] }); });
+      order.forEach(function (k) { if (!now[k] && was[k].a) items.push({ group: g[0], name: was[k].name, diff: -was[k].a, gone: true }); });
+    });
+    return { net: (cur.net || 0) - (prev.net || 0), items: items };
+  };
+  // F-5 残業単価。list＝[{ym(対象月), amount(普通残業), otMin(残業時間・分), confirmed, skip}]。確認済みの月の単価の平均
+  L.rateOf = function (list, exceptYm) {
+    var each = {}, sum = 0, n = 0;
+    (list || []).forEach(function (x) {
+      if (x.ym === exceptYm || !x.confirmed || x.skip || !(x.amount > 0) || !(x.otMin > 0)) return;
+      each[x.ym] = x.amount / (x.otMin / 60); sum += each[x.ym]; n++;
+    });
+    return { rate: n ? sum / n : null, n: n, each: each };
+  };
+  // F-4-3 残業のチェック。その月を除いた確認済みの月の平均単価で予測し、1割以上ずれたら知らせる
+  L.checkOt = function (ym, list) {
+    var me = null;
+    (list || []).forEach(function (x) { if (x.ym === ym) me = x; });
+    if (!me) return { state: 'none' };
+    var amount = me.amount || 0, other = L.rateOf(list, ym), out = { amount: amount, otMin: me.otMin, rate: other.rate, confirmed: !!me.confirmed, skip: !!me.skip };
+    if (amount > 0 && !(me.otMin > 0)) { out.state = 'ng'; out.kind = 'nohours'; return out; }       // 単価に使わない
+    out.myRate = amount > 0 ? amount / (me.otMin / 60) : null;
+    out.outlier = !!(out.myRate && other.rate && Math.abs(out.myRate - other.rate) / other.rate >= 0.3);   // 3割以上外れたら「数え方が合ってないかも」
+    if (!other.rate) { out.state = amount > 0 ? (me.confirmed && !me.skip ? 'learn' : 'needconfirm') : 'zero'; return out; }
+    out.pred = L.roundYen(me.otMin / 60 * other.rate);
+    out.diff = amount - out.pred;
+    var base = Math.max(me.otMin / 60 * other.rate, 1);
+    if (!amount && !out.pred) out.state = 'zero';
+    else if (Math.abs(amount - me.otMin / 60 * other.rate) / base >= 0.1) { out.state = 'ng'; out.kind = 'diff'; out.about = L.roundYen(Math.abs(out.diff)); out.more = out.diff > 0; }
+    else out.state = 'ok';
+    return out;
+  };
+  // F-6 もらえる日。基本は対象月の翌月の末日。前の明細で末日が土日の時の支給日（前にずれる・後ろにずれる）が分かれば同じようにする
+  L.payDay = function (workMonth, slips) {
+    var pm = L.addMonths(workMonth, 1), base = L.lastDay(pm), rule = null, fixed = null, days = {}, n = 0;
+    (slips || []).forEach(function (s) {
+      if (!s || !s.payDate) return;
+      var end = L.lastDay(s.payDate.slice(0, 7)), w = L.dow(end), off = +s.payDate.slice(8, 10) - +end.slice(8, 10);
+      n++; days[+s.payDate.slice(8, 10)] = 1;
+      if (w === 0 || w === 6) { if (off < 0) rule = 'before'; else if (off === 0 && !rule) rule = 'same'; }
+      else if (off < 0) fixed = +s.payDate.slice(8, 10);
+    });
+    if (fixed && n >= 2 && Object.keys(days).length === 1 && fixed <= L.daysInMonth(pm)) base = pm + '-' + pad(fixed);     // いつも同じ日（月末でない）に出ている
+    var w2 = L.dow(base);
+    if (w2 === 0 || w2 === 6) {
+      if (!rule) return { date: null, text: (+pm.slice(5, 7)) + '月末ごろ' };
+      if (rule === 'before') base = L.addDays(base, w2 === 6 ? -1 : -2);
+    } else if (!n) return { date: null, text: (+pm.slice(5, 7)) + '月末ごろ' };
+    return { date: base, text: (+base.slice(5, 7)) + '月' + (+base.slice(8, 10)) + '日（' + L.WD[L.dow(base)] + '）ごろ' };
   };
 
   root.L = L;

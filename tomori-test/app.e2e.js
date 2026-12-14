@@ -80,7 +80,7 @@ const NOW = at('2026-12-14T09:00');
   let n = await p.evaluate(() => { const n = A.numbers(); return { done: n.n.doneMin, plan: n.n.planMin, sat: n.m.satDoneMin, satN: n.m.satDoneCount, cur: n.boss.cur, left: n.boss.left[2], lv: n.lv, q: n.qCount, next: n.next && n.next.date }; });
   assert.deepStrictEqual(n, { done: 25 * 60, plan: 46 * 60, sat: 17 * 60, satN: 1, cur: 2, left: 20 * 60, lv: 6, q: 3, next: '2026-12-15' });
   let t = await text(p);
-  ['今月の冒険（130時間）', '25時間 / 130時間', 'あと 105時間', '予定どおりなら月末 46時間。84時間足りない', '今のボス', 'のこり 20時間 / 20時間', '夜のクエスト', '17時間・1回＋予定1回',
+  ['今月の冒険（130時間）', '25時間 / 130時間', 'あと 105時間', '予定どおりなら 84時間足りない', '今のボス', 'のこり 20時間 / 20時間', '夜のクエスト', '17時間・1回',
     'Lv6 見習い', '次のレベルまで あと5時間', '明細を1枚入れると予測が出ます', '宝箱を開けると分かる', '12/15（火）', '14:00〜22:00 出勤', '確かめてほしい日が3件あるで'].forEach(s => assert.ok(t.replace(/\s+/g, ' ').includes(s) || t.replace(/\s+/g, '').includes(s.replace(/\s+/g, '')), 'ホームに「' + s + '」: ' + t));
   // seen は最初から今の数字（#25: 12/1〜12/14 の済みは反映済み）
   assert.strictEqual(d.progress.seen.month, '2026-12'); assert.strictEqual(d.progress.seen.monthDoneH, 25); assert.strictEqual(d.progress.seen.level, 6); assert.strictEqual(d.progress.seen.nightH, 17);

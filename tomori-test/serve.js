@@ -6,6 +6,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 exports.CAL = 'test-cal@group.calendar.google.com';
 exports.ME = 'じぶん';
 const CONFIG = "window.QCFG = { calId: '" + exports.CAL + "', me: '" + exports.ME + "' };";
+exports.PNG = PNG;
 exports.start = () => new Promise(resolve => {
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
@@ -19,7 +20,7 @@ exports.start = () => new Promise(resolve => {
 });
 /* ページより先に入れる。window.__opt:
    now(ミリ秒) / events(カレンダーの中身。最初の1回だけ入れる) / dbSlow(サーバーから読めない) / calFail(読みの失敗回数) calCode
-   writeFail(書きの失敗回数) / page(1回に返す件数) / sampleReply / noImages */
+   writeFail(書きの失敗回数) / page(1回に返す件数) / sampleReply / sampleFail / sampleDelay / noImages / upFail(写真を置く失敗回数) */
 exports.MOCK = `
 (function () {
   var opt = window.__opt || {};
@@ -74,8 +75,11 @@ exports.MOCK = `
   } };
   var sample = { limits: function () { return Promise.resolve({ images: opt.noImages ? null : { maxCount: 4 } }); },
     json: function (prompt, o) { window.__sample = (window.__sample || []); window.__sample.push({ prompt: prompt, n: ((o && o.images) || []).length, cache: o && o.cache });
-      return new Promise(function (r, rej) { setTimeout(function () { if (opt.sampleFail) return rej({ code: opt.sampleFail }); r(JSON.parse(JSON.stringify(opt.sampleReply || {}))); }, 30); }); } };
-  var assets = { upload: function (b) { window.__up = (window.__up || 0) + 1; return Promise.resolve({ id: 'asset' + window.__up, url: '/_blob/asset' + window.__up }); }, delete: function () { return Promise.resolve(); } };
+      return new Promise(function (r, rej) {
+        if (o && o.signal) o.signal.addEventListener('abort', function () { rej({ code: 'cancelled' }); });
+        setTimeout(function () { if (opt.sampleFail) return rej({ code: opt.sampleFail }); r(JSON.parse(JSON.stringify(opt.sampleReply || {}))); }, opt.sampleDelay || 30); }); } };
+  var assets = { upload: function (b) { if (opt.upFail > 0) { opt.upFail--; return Promise.reject({ code: 'upload_failed' }); } window.__up = (window.__up || 0) + 1; return Promise.resolve({ id: 'asset' + window.__up, url: '/_blob/asset' + window.__up }); },
+    delete: function (id) { (window.__del = window.__del || []).push(id); return Promise.resolve(); } };
   var user = { id: function () { return Promise.resolve('u1'); } };
   var caps = { db: db, user: user, mcp: mcp, sample: sample, assets: assets };
   window.__cal = function () { return cal; };

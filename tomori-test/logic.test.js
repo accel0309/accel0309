@@ -177,4 +177,70 @@ assert.strictEqual(L.fmtRange('2026-12-15T14:00', '2026-12-15T22:00'), '14:00〜
 assert.strictEqual(L.dow('2026-12-19'), 6); assert.strictEqual(L.bucket('night', '2026-12-19'), 'sat'); assert.strictEqual(L.bucket('night', '2026-12-18'), 'gh');
 assert.strictEqual(L.msToWall(Date.UTC(2026, 11, 18, 15, 30)), '2026-12-19T00:30');
 
+// ===== 宝箱（給料明細）。金額はぜんぶ作りもの =====
+// 言い換え表: 空白・「・」・「非課税」を外して当てる。表に無ければ null
+assert.strictEqual(L.payWord('基本給'), '報酬の金貨'); assert.strictEqual(L.payWord('非課税通勤手当'), '旅の路銀'); assert.strictEqual(L.payWord('通勤手当'), '旅の路銀');
+assert.strictEqual(L.payWord('子ども・子育て支援金'), '若き芽の支援金'); assert.strictEqual(L.payWord('普通 残業'), '夜の戦利品'); assert.strictEqual(L.payWord('なぞの手当'), null);
+assert.strictEqual(L.payWord('年末調整（還付）'), '年の終わりの精算'); assert.strictEqual(L.payWord('toString'), null);
+// 読み取った形をそろえる（金額は数字だけ。読めない欄は null）
+let slip = L.slipNorm({ payMonth: '2026-11', payDate: '2026-11-30', cutoff: '2026-10-31', workdays: '20', leaveRemain: 9, pay: [{ name: '基本給', amount: '200,000' }, { name: '普通残業', amount: 30000 }, { name: '', amount: null }],
+  deduct: [{ name: '健康保険', amount: 10000 }, { name: '所得税', amount: null }], payTotal: 230000, deductTotal: null, net: '２２００００円' });
+assert.strictEqual(slip.pay.length, 2); assert.strictEqual(slip.pay[0].amount, 200000); assert.strictEqual(slip.deduct[1].amount, null); assert.strictEqual(slip.net, 220000); assert.strictEqual(slip.workdays, 20);
+assert.strictEqual(L.slipNorm({ payMonth: '2026-13', payDate: '2026-02-30' }).payMonth, null); assert.strictEqual(L.slipNorm({ payDate: '2026-02-30' }).payDate, null); assert.deepStrictEqual(L.slipNorm(null).pay, []);
+assert.strictEqual(L.num('-1,234'), -1234); assert.strictEqual(L.num('△500'), -500); assert.strictEqual(L.num(''), null); assert.strictEqual(L.num('abc'), null);
+// #20 「11月分」締日 10/31 → 対象月は10月。締日が無ければ前の月（の末日）
+assert.strictEqual(L.slipWorkMonth('2026-11', '2026-10-31'), '2026-10'); assert.strictEqual(L.slipWorkMonth('2026-11', null), '2026-10'); assert.strictEqual(L.slipWorkMonth('2026-11', '2026-11-15'), '2026-11');
+assert.strictEqual(L.slipCutoff('2026-11', null), '2026-10-31'); assert.strictEqual(L.slipCutoff('2027-03', null), '2027-02-28');
+let doc = L.slipDoc(slip, ['a1', 'a2', 'a3'], 'T', 'ai');
+assert.strictEqual(doc.workMonth, '2026-10'); assert.strictEqual(doc.cutoff, '2026-10-31'); assert.strictEqual(doc.deductTotal, 10000); assert.strictEqual(doc.deduct.length, 1); assert.deepStrictEqual(doc.photos, ['a1', 'a2']);
+assert.deepStrictEqual(Object.keys(doc).sort(), ['cutoff', 'deduct', 'deductTotal', 'leaveRemain', 'net', 'pay', 'payDate', 'payMonth', 'payTotal', 'photos', 'readBy', 'savedAt', 'workMonth', 'workdays']);
+// 10月の勤務日数と比べる（D-10: 1日に何本あっても1日。夜勤は始まった日で1日）
+const OCT = [ev('出勤', '2026-10-05T10:00', '2026-10-05T18:00'), ev('出勤', '2026-10-06T14:00', '2026-10-06T18:30'), ev(ME + '｜外部訪問', '2026-10-06T18:30', '2026-10-06T20:30'),
+  ev('夜勤', '2026-10-10T17:00', '2026-10-11T10:00'), ev('夜勤', '2026-10-17T17:00', '2026-10-18T10:00'), ev('有休', '2026-10-20T10:00', '2026-10-20T18:00'), ev('有休', '2026-10-20T19:00', '2026-10-20T20:00'), allDay('休み', '2026-10-21', '2026-10-22')];
+const mOct = month('2026-10', OCT, '2026-12-14T09:00');
+assert.strictEqual(mOct.workdays, 4); assert.strictEqual(mOct.workdaysWithLeave, 5); assert.strictEqual(mOct.satDoneMin, H(34));
+assert.deepStrictEqual(L.checkWorkdays(4, mOct, null), { slip: 4, without: 4, withLeave: 5, learn: 'withoutLeave', mine: 4, state: 'ok' });
+assert.strictEqual(L.checkWorkdays(5, mOct, null).learn, 'withLeave'); assert.strictEqual(L.checkWorkdays(5, mOct, null).state, 'ok');
+let cw = L.checkWorkdays(7, mOct, null); assert.strictEqual(cw.state, 'ng'); assert.strictEqual(cw.both, true); assert.strictEqual(cw.learn, null);
+assert.strictEqual(L.checkWorkdays(5, mOct, 'withoutLeave').state, 'ng'); assert.strictEqual(L.checkWorkdays(5, mOct, 'withLeave').state, 'ok');
+assert.strictEqual(L.checkWorkdays(null, mOct, null).state, 'none'); assert.strictEqual(L.checkWorkdays(4, null, null).why, 'norecord');
+// #21 足し算が合わない読み取り → 合わない行が出る（保存はできる）
+assert.deepStrictEqual(L.slipSums({ pay: [{ name: 'a', amount: 200000 }, { name: 'b', amount: 30000 }], deduct: [{ name: 'c', amount: 10000 }], payTotal: 230000, deductTotal: 10000, net: 220000 }), []);
+let bad = L.slipSums({ pay: [{ name: 'a', amount: 200000 }, { name: 'b', amount: 29000 }], deduct: [{ name: 'c', amount: 10000 }], payTotal: 230000, deductTotal: 10000, net: 219000 });
+assert.deepStrictEqual(bad.map(x => [x.what, x.diff]), [['pay', -1000], ['net', 1000]]);
+assert.deepStrictEqual(L.slipSums({ pay: [{ name: 'a', amount: 1 }], deduct: [], payTotal: null, deductTotal: null, net: null }), []);
+// 2回に分けて読んだ時: 同じ行は1回
+let mg = L.slipMerge(L.slipNorm({ payMonth: '2026-11', pay: [{ name: '基本給', amount: 1 }], deduct: [] }), L.slipNorm({ payMonth: null, net: 5, pay: [{ name: '基本給', amount: 1 }, { name: '食事手当', amount: 2 }], deduct: [{ name: '所得税', amount: 3 }] }));
+assert.strictEqual(mg.payMonth, '2026-11'); assert.strictEqual(mg.net, 5); assert.strictEqual(mg.pay.length, 2); assert.strictEqual(mg.deduct.length, 1);
+// #22 最初の1枚 → 比べる明細がまだ無い（null）。2枚目からは変わった項目と手取りの差
+assert.strictEqual(L.slipDiff(doc, null), null);
+let df = L.slipDiff({ pay: [{ name: '基本給', amount: 200000 }, { name: '普通残業', amount: 33000 }, { name: '賞与', amount: 5000 }], deduct: [{ name: '所得税', amount: 4000 }], net: 234000 },
+  { pay: [{ name: '基本給', amount: 200000 }, { name: '普通残業', amount: 30000 }, { name: '食事手当', amount: 2000 }], deduct: [{ name: '所得税', amount: 3800 }], net: 228200 });
+assert.strictEqual(df.net, 5800);
+assert.deepStrictEqual(df.items.map(x => [x.name, x.diff]), [['普通残業', 3000], ['賞与', 5000], ['食事手当', -2000], ['所得税', 200]]);
+// 残業単価: 確認済みの月だけ・その月を除いた平均。#23 残業0時間の月に普通残業あり → 単価に使わず「残業時間が見つからない」
+assert.strictEqual(L.slipOt(doc), 30000); assert.strictEqual(L.slipOt({ pay: [{ name: '基本給', amount: 1 }] }), null);
+const RL = [{ ym: '2026-09', amount: 20000, otMin: H(17), confirmed: true }, { ym: '2026-10', amount: 40000, otMin: H(34), confirmed: true }, { ym: '2026-11', amount: 30000, otMin: 0, confirmed: true }, { ym: '2026-08', amount: 99999, otMin: H(17), confirmed: false }];
+let rt = L.rateOf(RL); assert.strictEqual(rt.n, 2); assert.ok(Math.abs(rt.rate - 20000 / 17) < 1e-9); assert.strictEqual(L.rateOf([]).rate, null);
+assert.strictEqual(L.rateOf(RL, '2026-09').n, 1);
+let co = L.checkOt('2026-11', RL); assert.strictEqual(co.state, 'ng'); assert.strictEqual(co.kind, 'nohours');
+co = L.checkOt('2026-10', RL); assert.strictEqual(co.state, 'ok'); assert.strictEqual(co.pred, 40000); assert.strictEqual(co.outlier, false);
+co = L.checkOt('2026-10', [RL[0], Object.assign({}, RL[1], { amount: 44100 })]); assert.strictEqual(co.state, 'ng'); assert.strictEqual(co.kind, 'diff'); assert.strictEqual(co.about, 4100); assert.strictEqual(co.more, true);
+co = L.checkOt('2026-10', [RL[0], Object.assign({}, RL[1], { amount: 36500 })]); assert.strictEqual(co.state, 'ok');             // 1割未満はそのまま
+co = L.checkOt('2026-10', [RL[0], Object.assign({}, RL[1], { amount: 20000 })]); assert.strictEqual(co.more, false); assert.strictEqual(co.about, 20000); assert.strictEqual(co.outlier, true);   // 3割以上外れたら「数え方が合ってないかも」
+co = L.checkOt('2026-10', [RL[1]]); assert.strictEqual(co.state, 'learn');                                                       // 単価がまだ無い → この明細で覚える
+co = L.checkOt('2026-10', [Object.assign({}, RL[1], { confirmed: false })]); assert.strictEqual(co.state, 'needconfirm');
+co = L.checkOt('2026-10', [RL[0], { ym: '2026-10', amount: null, otMin: 0, confirmed: true }]); assert.strictEqual(co.state, 'zero');
+co = L.checkOt('2026-10', [RL[0], { ym: '2026-10', amount: null, otMin: H(17), confirmed: true }]); assert.strictEqual(co.kind, 'diff'); assert.strictEqual(co.more, false);
+assert.strictEqual(L.rateOf([RL[0], Object.assign({}, RL[1], { skip: true })]).n, 1);
+// もらえる日（F-6）: 基本は翌月の末日。前の明細が、末日が土日の時に前の金曜に出ていたら同じようにする
+assert.deepStrictEqual(L.payDay('2026-12', []), { date: null, text: '1月末ごろ' });
+assert.deepStrictEqual(L.payDay('2026-11', [{ payDate: '2026-11-30' }]), { date: '2026-12-31', text: '12月31日（木）ごろ' });
+assert.deepStrictEqual(L.payDay('2026-12', [{ payDate: '2026-11-30' }]), { date: null, text: '1月末ごろ' });                    // 1/31 は日曜。ずれ方がまだ分からない
+assert.deepStrictEqual(L.payDay('2026-12', [{ payDate: '2026-10-30' }, { payDate: '2026-11-30' }]), { date: '2027-01-29', text: '1月29日（金）ごろ' });   // 10/31(土) → 10/30(金) に出ていた
+assert.deepStrictEqual(L.payDay('2026-12', [{ payDate: '2026-09-25' }, { payDate: '2026-11-25' }]), { date: '2027-01-25', text: '1月25日（月）ごろ' });
+// #24 有休の予定が同じ日に2本 → ポーションは1本だけ減る
+assert.deepStrictEqual(mOct.leaveDates, ['2026-10-20']);
+assert.strictEqual(L.potionLeft(9, '2026-09-30', mOct.leaveDates, '2026-12-14').left, 8);
+
 console.log('logic ok  TZ=' + (process.env.TZ || '(none)'));

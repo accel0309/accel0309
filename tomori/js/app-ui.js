@@ -123,7 +123,7 @@
       '<div class="ticks">' + n.pts.map(function (p, i) { return '<i class="' + (i < n.boss.dead ? 'dead' : '') + '" style="left:' + (p * 60 / T60 * 100) + '%"></i>'; }).join('') + '</div>';
     if (n.boss.cur >= 6) h += '<p class="c-gold">全部倒した！ おかわり ＋' + L.fmtHM(n.n.overMin) + '</p>';
     else h += '<p>あと ' + big(n.n.remainMin, 'c-white') + '</p>';
-    h += '<p class="sub">予定どおりなら月末 ' + L.fmtHM(n.n.planMin) + '。' + (n.n.reach ? '<span class="c-green">届くで！</span>' : L.fmtHM(n.n.shortMin) + '足りない') + '</p></section>';
+    h += '<p class="sub">予定どおりなら ' + (n.n.reach ? '<span class="c-green">届くで！</span>' : L.fmtHM(n.n.shortMin) + '足りない') + '</p></section>';
     // 今のボス
     h += '<section class="win" id="boss"><h2>今のボス</h2>';
     if (n.boss.cur >= 6) h += '<div class="bossbox"><div class="bossart">★</div><p class="c-gold">影の竜を倒した！</p></div>';
@@ -137,8 +137,8 @@
     // 130時間の枠 と 夜のクエスト
     var satPlan = m.satCount - m.satDoneCount;
     h += '<div class="two" id="pair"><div class="win k-gh"><p><i class="mark"></i>' + tgt + 'の枠</p><p class="c-green">' + L.fmtHM(n.n.doneMin) + '</p></div>' +
-      '<div class="win k-sat"><p><i class="mark sat"></i>夜のクエスト</p><p class="c-purple">' + (m.satDoneCount || !satPlan ? L.fmtHM(m.satDoneMin) + '・' + m.satDoneCount + '回' : '') +
-      (satPlan ? (m.satDoneCount ? '＋' : '') + '予定' + satPlan + '回' : '') + '</p></div></div>';
+      '<div class="win k-sat"><p><i class="mark sat"></i>夜のクエスト</p><p class="c-purple nowrap">' + (m.satDoneCount ? L.fmtHM(m.satDoneMin) + '・' + m.satDoneCount + '回' : '0回') +
+      (satPlan && !m.satDoneCount ? '<span class="sub">（予定' + satPlan + '回）</span>' : '') + '</p></div></div>';
     // パーティ（絵はドット絵の段階で入れる）
     var job = L.JOBS[n.job], pet = L.PETS[n.pet], title = A.wornTitle ? A.wornTitle() : null;
     h += '<section class="win" id="party"><h2>パーティ</h2>' + (A.partyHtml ? A.partyHtml(n) : '') +
@@ -147,7 +147,7 @@
       '<p class="sub">次のレベルまで あと' + L.fmtHM(n.toNext) + '</p></section>';
     // ゴールドの袋
     h += '<section class="win gold" id="gold"><h2>ゴールドの袋（残業の見込み）</h2>';
-    if (n.gold == null) h += '<p>明細を1枚入れると予測が出ます</p><div class="btns one"><button class="btn" data-act="tab" data-tab="chest">宝箱へ</button></div>';
+    if (n.gold == null) h += '<p>' + (A.goldHint ? A.goldHint() : '明細を1枚入れると予測が出ます') + '</p><div class="btns one"><button class="btn" data-act="tab" data-tab="chest">宝箱へ</button></div>';
     else h += '<p><span class="n32 c-gold">約' + L.yen(n.gold) + '</span>円</p><p class="sub">' + esc(A.payWhen ? A.payWhen(n.ym) : (+L.addMonths(n.ym, 1).slice(5, 7)) + '月末ごろ') + ' もらえる見込み</p>';
     h += '</section>';
     // ポーション と 次のクエスト
@@ -194,7 +194,7 @@
     h += '<ul class="days">';
     for (var i = 1; i <= n; i++) {
       var date = ym + '-' + L.pad(i), d = m.days[date], dw = L.dow(date), dd = '<span class="dd' + (dw === 6 ? ' sat' : dw === 0 ? ' sun' : '') + '"><b>' + i + '</b>（' + L.WD[dw] + '）</span>';
-      if (!d) { h += '<li><button class="dayrow' + (date === today ? ' today' : '') + '" data-act="day" data-date="' + date + '">' + dd + '<span class="ee dim">—</span></button></li>'; continue; }
+      if (!d) { h += '<li><button class="dayrow none' + (date === today ? ' today' : '') + '" data-act="day" data-date="' + date + '">' + dd + '<span class="ee dim">—</span></button></li>'; continue; }
       h += '<li><button class="dayrow' + (date === today ? ' today' : '') + '" data-act="day" data-date="' + date + '">' + dd + '<span class="ee">' +
         d.list.map(function (x) { return entryLine(x, ym); }).join('') + '</span>' + dayTag(d, date) + '</button></li>';
     }
@@ -400,7 +400,10 @@
     try { history.pushState({ n: S.stack.length }, '', v.v === 'gear' ? '#gear' : '#' + v.v); } catch (e) {}
     A.renderAll();
   };
-  function pop() { S.stack.pop(); if (!top() || top().v !== 'day') S.day = top() && top().v === 'day' ? S.day : null; A.renderAll(); }
+  function pop() { var gone = S.stack.pop(); if (gone && A.onPop) A.onPop(gone); if (!top() || top().v !== 'day') S.day = top() && top().v === 'day' ? S.day : null; A.renderAll(); }
+  // 画面の重なりを自分で減らした時に、「戻る」の履歴も同じ数だけ減らす
+  A.dropHistory = function (n) { if (n > 0) { S.skipPop = (S.skipPop || 0) + 1; try { history.go(-n); } catch (e) { S.skipPop--; } } };
+  A.top = top;
   A.back = function (force) {
     var v = top();
     if (!v) return;
@@ -408,17 +411,19 @@
       A.ask('直したところ、保存する？', '保存する', '保存しない', function () { saveDay(); }, function () { A.back(true); });
       return;
     }
+    if (!force && A.leave && A.leave(v, function () { A.back(true); })) return;
     S.popping = true;
     try { history.back(); } catch (e) { S.popping = false; pop(); }
     setTimeout(function () { if (S.popping) { S.popping = false; pop(); } }, 250);
   };
   window.addEventListener('popstate', function () {
+    if (S.skipPop) { S.skipPop--; return; }
     if (S.popping) { S.popping = false; pop(); return; }
     if (S.dialog) { closeDialog(); try { history.pushState({}, '', location.hash); } catch (e) {} return; }
     if (S.sheet) { S.sheet = null; renderSheet(); try { history.pushState({}, '', location.hash); } catch (e) {} return; }
     var v = top();
     if (!v) return;
-    if (v.v === 'day' && dayDirty()) { try { history.pushState({}, '', '#day'); } catch (e) {} A.back(); return; }
+    if ((v.v === 'day' && dayDirty()) || (A.leaveNeeded && A.leaveNeeded(v))) { try { history.pushState({}, '', '#' + v.v); } catch (e) {} A.back(); return; }
     pop();
   });
   A.openDay = function (date) { A.buildDay(date); A.push({ v: 'day', date: date }); };
@@ -475,7 +480,7 @@
       case 'day': A.openDay(b.dataset.date); break;
       case 'qprev': case 'qnext':
         S.qYm = L.addMonths(S.qYm, act === 'qprev' ? -1 : 1); A.renderAll();
-        if (!S.cal[S.qYm] || S.qYm >= A.curYm()) A.syncMonth(S.qYm).then(A.renderAll);
+        if (!S.cal[S.qYm] || S.qYm >= A.curYm() || !S.synced[S.qYm]) A.syncMonth(S.qYm).then(A.renderAll);     // 前の月も、開いている間に1回は読み直す
         break;
       case 'absent': r.kind = 'off'; r.restore = false; A.renderAll(); break;
       case 'toleave': r.kind = 'leave'; r.restore = false; A.renderAll(); break;
