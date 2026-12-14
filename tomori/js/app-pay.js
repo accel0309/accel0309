@@ -340,7 +340,7 @@
   // 宝箱が開く（保存の後だけ）。絵と動きは演出の段階で差し替える
   function chestOpen(doc) {
     var el = $('fx');
-    el.innerHTML = '<div class="fxbox" role="dialog" aria-modal="true"><div class="chestbig open" aria-hidden="true"></div><p>宝箱が開いた！</p><p class="sub">持ち帰りの金貨（差引支給額）</p>' +
+    el.innerHTML = '<div class="fxbox" role="dialog" aria-modal="true"><div class="chestbig">' + A.ic('ic_chest', { k: 4, anim: 'open' }) + '</div><p>宝箱が開いた！</p><p class="sub">持ち帰りの金貨（差引支給額）</p>' +
       '<p class="n48 c-gold">' + yen(doc.net) + '</p><button class="btn main" data-act="fxnext">つぎへ</button></div>';
     el.hidden = false;
   }
@@ -350,13 +350,13 @@
   function potionWin() {
     var p = A.potion();
     if (!p) return '<section class="win"><h2>回復ポーション</h2><p>宝箱を開けると分かる</p></section>';
-    return '<section class="win"><h2>回復ポーション</h2><p>残り<span class="n32 c-red">' + p.left + '</span>本</p>' +
+    return '<section class="win"><h2>回復ポーション</h2><p class="icrow">' + A.ic('ic_potion', { k: 2 }) + '<span>残り<span class="n32 c-red">' + p.left + '</span>本</span></p>' +
       '<p class="sub">' + mo(p.from) + '月分の明細（有給残' + p.remain + '日）から ' + (p.used ? p.used + '日使ったで' : 'まだ使ってへんで') + '</p></section>';
   }
   A.chestHtml = function () {
     var list = slips(), cur = A.curYm(), h = '';
     if (!list.length) {
-      return '<div class="empty"><div class="chestbig" aria-hidden="true"></div><p>まだ宝箱がないで。<br>給料明細の写真を入れてみてな</p>' +
+      return '<div class="empty"><div class="chestbig">' + A.ic('ic_chest', { k: 4, frame: 0 }) + '</div><p>まだ宝箱がないで。<br>給料明細の写真を入れてみてな</p>' +
         '<button class="btn main" data-act="pnew">＋ 明細の写真を入れる</button></div>';
     }
     h += potionWin();
@@ -365,12 +365,12 @@
     [L.addMonths(cur, 1), cur].forEach(function (pm) {                                  // まだ届いていない宝箱
       if (S.payslip[pm]) return;
       var wm = L.addMonths(pm, -1);
-      h += '<li><button class="chest" data-act="pnew" data-pm="' + pm + '"><i class="cbox wait" aria-hidden="true"></i><span class="ct"><b>' + mo(pm) + '月分給与（' + mo(wm) + '月のはたらき）</b>' +
+      h += '<li><button class="chest" data-act="pnew" data-pm="' + pm + '">' + A.ic('ic_chest_wait') + '<span class="ct"><b>' + mo(pm) + '月分給与（' + mo(wm) + '月のはたらき）</b>' +
         '<span class="sub">まだ。' + esc(L.payDay(wm, list).text) + '</span></span></button></li>';
     });
     list.forEach(function (s) {
       var c = checks(s);
-      h += '<li><button class="chest" data-act="pslip" data-id="' + s.payMonth + '"><i class="cbox open" aria-hidden="true"></i><span class="ct"><b>' + slipTitle(s) + '</b>' +
+      h += '<li><button class="chest" data-act="pslip" data-id="' + s.payMonth + '">' + A.ic('ic_chest', { frame: 3 }) + '<span class="ct"><b>' + slipTitle(s) + '</b>' +
         (s.workMonth < A.started() ? '<span class="tag">旅立ちの前</span>' : '') +
         '<span>持ち帰り ' + yen(s.net) + ' ' + (c.sums.length ? '<span class="c-orange">！数字を確かめてね</span>' : c.ng ? '<span class="c-orange">！' + c.ng + 'つズレ</span>' : '<span class="c-green">✓ぜんぶ合ってるで</span>') + '</span></span></button></li>';
     });
@@ -381,7 +381,7 @@
   function vPhoto() {
     var h = '';
     if (P.mode === 'reading') {
-      h += '<div class="reading"><div class="chestbig shake" aria-hidden="true"></div>';
+      h += '<div class="reading"><div class="chestbig">' + A.ic('ic_chest', { k: 4, frame: 0, cls: 'shake' }) + '</div>';
       if (P.slow) h += '<p>時間がかかってるで</p><div class="btns"><button class="btn ghost" data-act="pcancel">やめる</button><button class="btn" data-act="pwait">もう少し待つ</button></div>';
       else h += '<p>' + (P.step === 'up' ? '写真を送ってるで…' : '宝箱を しらべている…') + '</p><p class="sub">5〜60秒くらいかかるで</p>';
       return h + '</div>';

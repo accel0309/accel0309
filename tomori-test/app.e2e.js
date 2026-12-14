@@ -27,7 +27,8 @@ const NOW = at('2026-12-14T09:00');
 (async () => {
   const server = await srv.start(), browser = await chromium.launch();
   const errors = [];
-  async function ctx(w, h) { return browser.newContext({ viewport: { width: w || 412, height: h || 915 }, deviceScaleFactor: 1 }); }
+  // 実機に近い細かさで見る（幅360の端末は3倍、Pixel 8a は幅412・2.625倍。どちらも横1080実ピクセル＝1ドット5実ピクセル）
+  async function ctx(w, h) { return browser.newContext({ viewport: { width: w || 412, height: h || 915 }, deviceScaleFactor: (w || 412) === 360 ? 3 : 2.625 }); }
   async function open(c, opt) {
     const page = await c.newPage();
     page.on('pageerror', e => errors.push(String(e)));
@@ -286,6 +287,62 @@ const NOW = at('2026-12-14T09:00');
     assert.ok(m.pair <= m.limit, w + 'px: 夜のクエストの帯まで1画面目に入る');
     assert.deepStrictEqual(m.small, []); assert.deepStrictEqual(m.low, []); assert.strictEqual(m.over, false);
     for (const tab of ['quests']) { await tap(p, '[data-tab=' + tab + ']'); assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
+    await tap(p, '[data-tab=home]');
+    // ---- W1 ドット絵: 1ドット＝実ピクセルの整数倍（設計の幅216ドット）、にじまない、枠・バーも同じドット ----
+    const w1 = await p.evaluate(() => {
+      const dpr = devicePixelRatio, n = PX.n, bad = [], real = document.getElementById('app').getBoundingClientRect().width * dpr;
+      document.querySelectorAll('canvas.px').forEach(cv => {
+        const s = PX.get(cv.dataset.spr), k = +cv.dataset.k, r = cv.getBoundingClientRect();
+        if (!s) return bad.push('絵が無い ' + cv.dataset.spr);
+        if (cv.width !== s.w * k * n || cv.height !== s.h * k * n) bad.push('大きさ ' + cv.dataset.spr);
+        if (Math.abs(r.width * dpr - cv.width) > 0.05 || Math.abs(r.height * dpr - cv.height) > 0.05) bad.push('のびちぢみ ' + cv.dataset.spr);
+        if (getComputedStyle(cv).imageRendering !== 'pixelated') bad.push('にじむ ' + cv.dataset.spr);
+        if (cv.dataset.cur == null) bad.push('描いてない ' + cv.dataset.spr);
+      });
+      document.querySelectorAll('canvas.pxbar').forEach(cv => {
+        const r = cv.getBoundingClientRect();
+        if (cv.width % n || cv.height % n || Math.abs(r.width * dpr - cv.width) > 0.05) bad.push('バー ' + cv.dataset.bar);
+        if (r.width > cv.parentNode.getBoundingClientRect().width + 0.01) bad.push('バーがはみ出す ' + cv.dataset.bar);
+      });
+      const cs = getComputedStyle(document.documentElement), win = getComputedStyle(document.querySelector('.win')), btn = getComputedStyle(document.querySelector('#gold .btn'));
+      return { n, want: Math.floor((real + 1.5) / 216), gw: parseFloat(cs.getPropertyValue('--gw')) * dpr, bad, sprites: document.querySelectorAll('canvas.px').length, bars: document.querySelectorAll('canvas.pxbar').length,
+        frame: win.borderImageSource.slice(0, 19), slice: win.borderImageSlice, bw: parseFloat(win.borderImageWidth) * dpr, btn: btn.borderImageSource.slice(0, 19), bbw: parseFloat(btn.borderImageWidth) * dpr,
+        tabs: Array.from(document.querySelectorAll('#tabs canvas.px')).map(cv => cv.dataset.spr + ':' + cv.width), stars: getComputedStyle(document.getElementById('app')).backgroundImage.split('url(').length - 1 };
+    });
+    assert.ok(Number.isInteger(w1.n) && w1.n === w1.want && w1.n === 5, w + 'px: 1ドット＝5実ピクセル ' + JSON.stringify(w1));
+    assert.ok(Math.abs(w1.gw - 216 * w1.n) < 0.01, '設計の幅は216ドット');
+    assert.deepStrictEqual(w1.bad, []);
+    assert.ok(w1.sprites >= 7 && w1.bars === 3, '絵とバーが出ている ' + w1.sprites + '/' + w1.bars);
+    assert.strictEqual(w1.frame, 'url("data:image/png'); assert.strictEqual(w1.btn, 'url("data:image/png');
+    assert.ok(w1.slice.indexOf(String(6 * w1.n)) === 0 && Math.abs(w1.bw - 6 * w1.n) < 0.05 && Math.abs(w1.bbw - 4 * w1.n) < 0.05, '枠の絵も1ドット単位（絵の太さは border-image-width で決める。border の太さは端末が丸めるので使わない） ' + w1.slice + ' ' + w1.bw + ' ' + w1.bbw);
+    assert.deepStrictEqual(w1.tabs, ['ic_home:80', 'ic_quests:80', 'ic_chest:80', 'ic_map:80']);      // タブのアイコンは16×16ドット
+    assert.strictEqual(w1.stars, 2);
+    if (w === 412) {
+      // ---- 主人公とペット（ホームの前の列は2倍。ペットはタップで反応と声、もう1回でシート） ----
+      const who = () => p.evaluate(() => Array.from(document.querySelectorAll('#party .front canvas.body')).map(cv => cv.dataset.spr + '×' + cv.dataset.k + ' ' + cv.dataset.anim + ' ' + cv.width));
+      assert.deepStrictEqual(await who(), ['hero_minarai×2 idle 320', 'pet_koron×2 idle 160']);
+      assert.deepStrictEqual(await p.evaluate(() => [A.petSpr(0, 44 * 60 + 45), A.petSpr(0, 45 * 60), A.petSpr(1, 50 * 60), A.petSpr(4, 60000), A.heroSpr(5)]), ['pet_koron', 'pet_koron_crack', 'pet_pico', 'pet_picolard', 'hero_yusha']);
+      const feet = await p.evaluate(() => Array.from(document.querySelectorAll('#party .front canvas.body')).map(cv => Math.round(cv.getBoundingClientRect().bottom * 100)));
+      assert.strictEqual(feet[0], feet[1], '足元がそろう');
+      await p.evaluate(() => document.querySelector('[data-act=pet]').scrollIntoView());
+      await tap(p, '[data-act=pet]');
+      assert.strictEqual(await text(p, '#party .say'), 'コトッ…');
+      assert.strictEqual(await p.evaluate(() => document.querySelector('[data-act=pet] canvas.body').dataset.anim), 'react');
+      await p.waitForFunction(() => document.querySelector('[data-act=pet] canvas.body').dataset.anim === 'idle');
+      await tap(p, '[data-act=pet]');                                                   // 声が出ている間にもう1回 → シート
+      const left = await p.evaluate(() => 'ピコまで あと' + L.fmtHM(L.PETS[1].h * 60 - A.numbers().xpMin));
+      assert.ok((await text(p, '#sheet')).includes('コロン（たまご）') && (await text(p, '#sheet')).includes(left) && /あと\d+時間/.test(left), await text(p, '#sheet') + ' / ' + left);
+      assert.strictEqual(await p.evaluate(() => document.querySelector('#sheet canvas.px').dataset.cur != null), true);
+      await tap(p, '[data-act=sheetclose]');
+      await tap(p, '[data-act=gear]'); await tap(p, '[data-act=set][data-k=reduceMotion][data-v=on]'); await tap(p, '[data-act=back]');
+      await p.evaluate(() => document.querySelector('[data-act=pet]').scrollIntoView());
+      await p.waitForFunction(() => !document.querySelector('#party .say'), null, { timeout: 4000 });
+      await tap(p, '[data-act=pet]');                                                   // 動きを減らす: 動かさない
+      assert.strictEqual(await p.evaluate(() => document.querySelector('[data-act=pet] canvas.body').dataset.anim), 'idle');
+      assert.strictEqual(await p.evaluate(() => PX.still), true);
+      await tap(p, '[data-act=gear]'); await tap(p, '[data-act=set][data-k=reduceMotion][data-v=auto]'); await tap(p, '[data-act=back]');
+    }
+    await tap(p, '[data-tab=quests]');
     await tap(p, '[data-act=day][data-date="2026-12-15"]');
     const m2 = await p.evaluate(() => { const low = []; document.querySelectorAll('#app button, #app select').forEach(el => { if (el.offsetParent && el.getBoundingClientRect().height < 44) low.push(el.outerHTML.slice(0, 60)); }); return { low, over: document.documentElement.scrollWidth > innerWidth }; });
     assert.deepStrictEqual(m2, { low: [], over: false });

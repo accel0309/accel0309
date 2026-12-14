@@ -27,7 +27,8 @@ const DEC = { payMonth: '2026-12', payDate: '2026-12-31', cutoff: '2026-11-30', 
 (async () => {
   const server = await srv.start(), browser = await chromium.launch();
   const errors = [];
-  async function ctx(w, h) { return browser.newContext({ viewport: { width: w || 412, height: h || 915 }, deviceScaleFactor: 1 }); }
+  // 実機に近い細かさで見る（幅360の端末は3倍、Pixel 8a は幅412・2.625倍。どちらも横1080実ピクセル＝1ドット5実ピクセル）
+  async function ctx(w, h) { return browser.newContext({ viewport: { width: w || 412, height: h || 915 }, deviceScaleFactor: (w || 412) === 360 ? 3 : 2.625 }); }
   async function open(c, opt) {
     const page = await c.newPage();
     page.on('pageerror', e => errors.push(String(e)));

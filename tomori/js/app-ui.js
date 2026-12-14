@@ -8,6 +8,14 @@
   function big(min, cls) { var x = L.hm(min); return '<span class="nowrap"><span class="n32 ' + cls + '">' + x.h + '</span>時間' + (x.m ? '<span class="n32 ' + cls + '">' + x.m + '</span>分' : '') + '</span>'; }
   function top() { return S.stack.length ? S.stack[S.stack.length - 1] : null; }
   function monthLabel(ym) { return (+ym.slice(0, 4)) + '年' + (+ym.slice(5, 7)) + '月'; }
+  // 後から足す部品（絵・ちず・物語…）が画面に入るための口。A.on('act', fn) のように足し、最初に答えたものを使う
+  var hooks = {};
+  A.on = function (name, fn) { (hooks[name] = hooks[name] || []).push(fn); };
+  function fire(name, a, b, c) { var l = hooks[name] || [], out; for (var i = 0; i < l.length; i++) { out = l[i](a, b, c); if (out) return out; } return null; }
+  function each(name, a, b) { var out = ''; (hooks[name] || []).forEach(function (f) { out += f(a, b) || ''; }); return out; }
+  A.fire = fire;
+  function ic(id, opt) { return window.PX ? PX.tag(id, opt) : ''; }
+  A.ic = ic;
 
   /* ---------- 種類の言い方と印 ---------- */
   function isSat(kind, date) { return kind === 'night' && L.dow(date) === 6; }
@@ -23,13 +31,15 @@
   /* ---------- 全体 ---------- */
   A.renderAll = function () {
     document.documentElement.classList.toggle('still', A.still());
+    if (window.PX) PX.still = A.still();
     renderTop(); A.renderBanner(); renderMain(); renderFoot(); renderTabs(); renderSheet();
+    if (window.PX) PX.mount(document, true);
   };
   A.still = function () {
     var r = S.settings.reduceMotion;
     return r === 'on' || (r !== 'off' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   };
-  var TABS = [['home', 'ぼうけん', 'ぼうけんの書', '▲'], ['quests', 'クエスト', 'クエスト記録', '≡'], ['chest', '宝箱', '宝箱', '▣'], ['map', 'ちず', 'ちず', '◈']];
+  var TABS = [['home', 'ぼうけん', 'ぼうけんの書', 'ic_home'], ['quests', 'クエスト', 'クエスト記録', 'ic_quests'], ['chest', '宝箱', '宝箱', 'ic_chest'], ['map', 'ちず', 'ちず', 'ic_map']];
   function renderTop() {
     var v = top(), h;
     if (S.boot !== 'ready') h = '<h1>灯竜トモリと十二の灯</h1>';
@@ -37,13 +47,13 @@
     else h = '<h1>' + TABS.filter(function (t) { return t[0] === S.tab; })[0][2] + '</h1><span class="sub">' + (+A.curYm().slice(5, 7)) + '月</span>' + gearBtn();
     $('top').innerHTML = h;
   }
-  function gearBtn() { return '<button class="ic" data-act="gear" aria-label="設定（歯車）">⚙</button>'; }
+  function gearBtn() { return '<button class="ic" data-act="gear" aria-label="設定（歯車）">' + (ic('ic_gear') || '⚙') + '</button>'; }
   function viewTitle(v) {
     if (v.v === 'day') return L.fmtDate(v.date) + 'のクエスト';
     if (v.v === 'check') return '確かめてほしい日';
     if (v.v === 'gear') return '設定';
     if (v.v === 'gearboss') return 'ボスのHPの割合と名前';
-    return A.viewTitle ? A.viewTitle(v) : '';
+    return (A.viewTitle && A.viewTitle(v)) || fire('title', v) || '';
   }
   function renderTabs() {
     var el = $('tabs');
@@ -52,7 +62,7 @@
     var q = A.numbers().qCount;
     el.innerHTML = TABS.map(function (t) {
       var dot = (t[0] === 'quests' && q) || (t[0] === 'map' && S.newStory) ? '<i class="dot"></i>' : '';
-      return '<button data-act="tab" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '><span class="ti">' + t[3] + '</span><span>' + t[1] + '</span>' + dot + '</button>';
+      return '<button data-act="tab" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '><span class="ti">' + ic(t[3], { frame: 0 }) + '</span><span>' + t[1] + '</span>' + dot + '</button>';
     }).join('');
   }
   function renderMain() {
@@ -61,13 +71,14 @@
       S.boot === 'nohost' ? '<p class="empty">このページは Claude の中で開いてな</p>' :
       S.boot === 'unreadable' ? '<div class="empty"><p>読み込めへんかった</p><button class="btn" data-act="reboot">もう一回</button></div>' :
       S.boot === 'start' ? vStart() :
-      v ? (v.v === 'day' ? vDay() : v.v === 'check' ? vCheck() : v.v === 'gear' ? vGear() : v.v === 'gearboss' ? vGearBoss() : (A.viewHtml ? A.viewHtml(v) : '')) :
-      S.tab === 'home' ? vHome() : S.tab === 'quests' ? vQuests() : S.tab === 'chest' ? (A.chestHtml ? A.chestHtml() : vSoon('宝箱')) : (A.mapHtml ? A.mapHtml() : vSoon('ちず'));
+      v ? (v.v === 'day' ? vDay() : v.v === 'check' ? vCheck() : v.v === 'gear' ? vGear() : v.v === 'gearboss' ? vGearBoss() : ((A.viewHtml && A.viewHtml(v)) || fire('view', v) || '')) :
+      S.tab === 'home' ? vHome() : S.tab === 'quests' ? vQuests() : S.tab === 'chest' ? (A.chestHtml ? A.chestHtml() : vSoon('宝箱')) : (fire('map') || vSoon('ちず'));
     el.dataset.v = viewKey();
     if (same) el.scrollTop = keep;
     else if (!v && S.tab === 'quests') { var t = el.querySelector('.today'); el.scrollTop = t ? Math.max(0, t.offsetTop - el.offsetTop - 60) : 0; }
     else el.scrollTop = 0;
     if (A.afterRender) A.afterRender(el);
+    fire('after', el);
   }
   function viewKey() { var v = top(); return S.boot + '/' + (v ? v.v + (v.date || v.id || '') : S.tab + (S.tab === 'quests' ? S.qYm : '')); }
   function vSoon(name) { return '<p class="empty">「' + name + '」は、いま作ってるところやで</p>'; }
@@ -77,7 +88,7 @@
       var bad = d.rows.some(function (r) { return r.bad; });
       $('foot').innerHTML = '<button class="btn main wide" data-act="saveday"' + (d.busy || bad || !dayDirty() ? ' disabled' : '') + '>' +
         (d.busy ? 'カレンダーに書いてる…（' + d.busy.i + '/' + d.busy.n + '）' : '保存する') + '</button><p class="note">保存するとGHシフトのカレンダーも直るで</p>';
-    } else $('foot').innerHTML = S.boot === 'ready' && v && A.footHtml ? A.footHtml(v) : '';
+    } else $('foot').innerHTML = S.boot === 'ready' && v ? ((A.footHtml && A.footHtml(v)) || fire('foot', v) || '') : '';
   }
 
   /* ---------- 帯（1画面に1本。大事な順: 書き戻し失敗 > カレンダーが読めない > 保存できない） ---------- */
@@ -116,21 +127,22 @@
     var w = S.world[n.ym], nth = L.monthDiff(A.started(), n.ym) + 1;
     h += '<p class="band">' + nth + 'か月目' + (w && w.name ? ' ' + esc(w.name) : '') + '</p>';
     // 今月の冒険
-    var pd = Math.min(100, n.n.doneMin / T60 * 100), pp = Math.min(100, Math.max(n.n.planMin, n.n.doneMin) / T60 * 100);
+    var pd = Math.min(1, n.n.doneMin / T60), pp = Math.min(1, Math.max(n.n.planMin, n.n.doneMin) / T60);
     h += '<section class="win" id="adv"><h2>今月の冒険（' + tgt + '）</h2>' +
       '<p>' + big(n.n.doneMin, 'c-green') + ' / ' + tgt + '</p>' +
-      '<div class="bar" role="img" aria-label="働いた ' + L.fmtHM(n.n.doneMin) + '、予定どおりなら月末 ' + L.fmtHM(n.n.planMin) + '"><i class="plan" style="width:' + pp + '%"></i><i class="done" style="width:' + pd + '%"></i></div>' +
-      '<div class="ticks">' + n.pts.map(function (p, i) { return '<i class="' + (i < n.boss.dead ? 'dead' : '') + '" style="left:' + (p * 60 / T60 * 100) + '%"></i>'; }).join('') + '</div>';
+      '<div class="barbox"><canvas class="pxbar" data-bar="adv" data-done="' + pd + '" data-plan="' + pp + '" data-ticks="' + n.pts.map(function (p) { return Math.min(1, p * 60 / T60); }).join(',') + '" data-dead="' + n.boss.dead +
+      '" role="img" aria-label="働いた ' + L.fmtHM(n.n.doneMin) + '、予定どおりなら月末 ' + L.fmtHM(n.n.planMin) + '。ボス' + n.boss.dead + '体を倒した"></canvas></div>';
     if (n.boss.cur >= 6) h += '<p class="c-gold">全部倒した！ おかわり ＋' + L.fmtHM(n.n.overMin) + '</p>';
     else h += '<p>あと ' + big(n.n.remainMin, 'c-white') + '</p>';
     h += '<p class="sub">予定どおりなら ' + (n.n.reach ? '<span class="c-green">届くで！</span>' : L.fmtHM(n.n.shortMin) + '足りない') + '</p></section>';
     // 今のボス
     h += '<section class="win" id="boss"><h2>今のボス</h2>';
-    if (n.boss.cur >= 6) h += '<div class="bossbox"><div class="bossart">★</div><p class="c-gold">影の竜を倒した！</p></div>';
+    if (n.boss.cur >= 6) h += '<div class="bossbox"><div class="bossart none">' + (fire('bossart', n, 6) || '★') + '</div><p class="c-gold">影の竜を倒した！</p></div>';
     else {
       var i = n.boss.cur, hp = n.hps[i] * 60, left = n.boss.left[i];
-      h += '<div class="bossbox"><div class="bossart" data-boss="' + i + '">' + (i + 1) + '</div><div class="grow" style="flex:1;min-width:0"><p>' + esc(A.bossName ? A.bossName(n.ym, i) : (i + 1) + '体目のボス') + '</p>' +
-        '<div class="bar hp" role="img" aria-label="ボスのHP"><i class="done" style="width:' + (left / hp * 100) + '%"></i></div>' +
+      var art = fire('bossart', n, i);
+      h += '<div class="bossbox"><div class="bossart' + (art ? '' : ' none') + '" data-boss="' + i + '">' + (art || (i + 1)) + '</div><div class="grow" style="flex:1;min-width:0"><p>' + esc(A.bossName ? A.bossName(n.ym, i) : (i + 1) + '体目のボス') + '</p>' +
+        '<div class="barbox"><canvas class="pxbar" data-bar="hp" data-done="' + (left / hp) + '" role="img" aria-label="ボスのHP"></canvas></div>' +
         '<p>のこり <span class="c-red">' + L.fmtHM(left) + '</span> / ' + L.fmtHM(hp) + '</p></div></div>';
     }
     h += '</section>';
@@ -141,22 +153,23 @@
       (satPlan && !m.satDoneCount ? '<span class="sub">（予定' + satPlan + '回）</span>' : '') + '</p></div></div>';
     // パーティ（絵はドット絵の段階で入れる）
     var job = L.JOBS[n.job], pet = L.PETS[n.pet], title = A.wornTitle ? A.wornTitle() : null;
-    h += '<section class="win" id="party"><h2>パーティ</h2>' + (A.partyHtml ? A.partyHtml(n) : '') +
+    h += '<section class="win" id="party"><h2>パーティ</h2>' + (fire('party', n) || '') +
       '<p>Lv' + n.lv + ' ' + job.name + (title ? ' 「' + esc(title) + '」' : '') + '<span class="sub">　' + pet.form + '「' + pet.name + '」</span></p>' +
-      '<div class="bar xp" role="img" aria-label="経験値"><i class="done" style="width:' + ((300 - n.toNext) / 3) + '%"></i></div>' +
+      '<div class="barbox"><canvas class="pxbar" data-bar="xp" data-done="' + ((300 - n.toNext) / 300) + '" role="img" aria-label="経験値"></canvas></div>' +
       '<p class="sub">次のレベルまで あと' + L.fmtHM(n.toNext) + '</p></section>';
     // ゴールドの袋
     h += '<section class="win gold" id="gold"><h2>ゴールドの袋（残業の見込み）</h2>';
     if (n.gold == null) h += '<p>' + (A.goldHint ? A.goldHint() : '明細を1枚入れると予測が出ます') + '</p><div class="btns one"><button class="btn" data-act="tab" data-tab="chest">宝箱へ</button></div>';
-    else h += '<p><span class="n32 c-gold">約' + L.yen(n.gold) + '</span>円</p><p class="sub">' + esc(A.payWhen ? A.payWhen(n.ym) : (+L.addMonths(n.ym, 1).slice(5, 7)) + '月末ごろ') + ' もらえる見込み</p>';
+    else h += '<div class="icrow">' + ic('ic_bag', { k: 2 }) + '<div class="grow"><p><span class="n32 c-gold">約' + L.yen(n.gold) + '</span>円</p><p class="sub">' + esc(A.payWhen ? A.payWhen(n.ym) : (+L.addMonths(n.ym, 1).slice(5, 7)) + '月末ごろ') + ' もらえる見込み</p></div></div>';
     h += '</section>';
     // ポーション と 次のクエスト
     var q = n.next, pot = n.potion;
-    h += '<div class="two"><div class="win"><h2>回復ポーション</h2><p>' + (pot ? '残り<span class="c-red">' + pot.left + '</span>本' : '宝箱を開けると分かる') + '</p></div>' +
+    h += '<div class="two"><div class="win"><h2>回復ポーション</h2>' + (pot ? '<p class="icrow">' + ic('ic_potion') + '<span>残り<span class="c-red">' + pot.left + '</span>本</span></p>' : '<p>宝箱を開けると分かる</p>') + '</div>' +
       '<button class="win" style="text-align:left" data-act="day" data-date="' + (q ? q.date : A.today()) + '"><h2>次のクエスト</h2>' +
       (q ? (q.now ? '<p>いまクエスト中</p><p>〜' + L.fmtTime(q.e) + '</p>' : '<p>' + L.fmtDate(q.date) + '</p><p>' + L.fmtRange(q.s, q.e) + ' ' + kindName(q.kind, q.date) + '</p>') : '<p class="sub">次の予定はまだカレンダーに無いで</p>') + '</button></div>';
     if (n.qCount) h += '<button class="win warn wide row" style="width:100%;text-align:left" data-act="check"><span class="grow">？ 確かめてほしい日が' + n.qCount + '件あるで</span><span>▶</span></button>';
     if (A.homeMore) h += A.homeMore(n);
+    h += each('home', n);
     return h;
   }
 
@@ -300,7 +313,7 @@
     var el = $('sheet'), sh = S.sheet;
     el.hidden = !sh;
     if (!sh) { el.innerHTML = ''; return; }
-    if (sh.v !== 'add') { el.innerHTML = '<div class="body">' + (A.sheetHtml ? A.sheetHtml(sh) : '') + '</div>'; return; }
+    if (sh.v !== 'add') { el.innerHTML = '<div class="body">' + ((A.sheetHtml && A.sheetHtml(sh)) || fire('sheet', sh) || '') + '</div>'; return; }
     var h = '<div class="body"><h2 class="c-gold">どのクエスト？</h2>';
     [['gh', '出勤（GH勤務）'], ['ext', '遠征（外部支援）'], ['night', '夜勤']].forEach(function (k) {
       h += '<button class="btn pick" data-act="addkind" data-kind="' + k[0] + '" aria-pressed="' + (sh.kind === k[0]) + '">' + mark(k[0], S.day.date) + k[1] + '</button>';
@@ -464,7 +477,7 @@
     }
     if (b.disabled) return;
     var act = b.dataset.act, d = S.day, r = d && b.dataset.i != null ? d.rows[+b.dataset.i] : null, x;
-    if (A.onAct && A.onAct(act, b, ev)) return;
+    if ((A.onAct && A.onAct(act, b, ev)) || fire('act', act, b, ev)) return;
     switch (act) {
       case 'tab': S.tab = b.dataset.tab; if (S.tab === 'quests') S.qYm = A.curYm(); try { localStorage.setItem('tomori-tab', S.tab); } catch (e) {} A.renderAll(); break;
       case 'gear': A.push({ v: 'gear' }); break;
@@ -524,7 +537,7 @@
     var b = ev.target.closest('[data-act]');
     if (!b) return;
     var act = b.dataset.act, d = S.day;
-    if (A.onChange && A.onChange(act, b, ev)) return;
+    if ((A.onChange && A.onChange(act, b, ev)) || fire('change', act, b, ev)) return;
     if (act === 'time' || act === 'next') {
       var r = b.dataset.i === 'sheet' ? S.sheet.r : d.rows[+b.dataset.i], date = d.date;
       if (act === 'next') { r.next = b.checked; r.nextAuto = false; r.userNext = b.checked; }
@@ -546,7 +559,16 @@
   });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) A.tick(); });
 
+  // 画面の幅から1ドットの大きさを決めて、枠の絵を作り直す（向きを変えた時・幅が変わった時も）
+  function fit() {
+    if (!window.PX) return;
+    var changed = PX.calc();
+    if (changed || !fit.done) { PX.applyFrames(); fit.done = true; }
+    PX.mount(document);
+  }
   A.init = function () {
+    fit();
+    if (window.PX) { PX.start(); window.addEventListener('resize', fit); }
     try { var t = localStorage.getItem('tomori-tab'); if (t && TABS.some(function (x) { return x[0] === t; })) S.tab = t; } catch (e) {}
     setInterval(A.tick, 30000);
     A.boot().then(function () { if (location.hash === '#gear' && S.boot === 'ready' && !top()) { S.stack.push({ v: 'gear' }); A.renderAll(); } });
