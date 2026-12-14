@@ -1,123 +1,180 @@
-// 本体の計算のテスト（見本は作り物。名前は「じぶん」「べつの人」）
+// 本体の計算の確かめ（仕様 01 の J章のうち、計算だけで分かるもの）。見本はすべて作りもの
 const assert = require('assert');
-globalThis.QCFG = { me: 'じぶん' };
 const L = require('../tomori/js/logic.js');
-const SET = { target: 130, breakRule: 'gh8', leaveCount: 'zero', otScope: 'sat', satNap: 0, crossMonth: 'start' };
-let n = 0;
-const ev = (title, s, e, extra) => Object.assign({ id: 'e' + (++n), summary: title, start: { dateTime: s + ':00+09:00' }, end: { dateTime: e + ':00+09:00' } }, extra || {});
-const allDay = (title, sd, ed) => ({ id: 'e' + (++n), summary: title, start: { date: sd }, end: { date: ed } });
-const month = (ym, raws) => ({ ym, events: L.eventsForMonth(ym, raws.map(L.normEvent)), edits: {}, decisions: {} });
-const H = m => m / 60;
+const ME = 'じぶん', SET = { targetHours: 130, breakRule: 'gh8h1h', leaveHours: 'zero', overtimeScope: 'satNight' };
+let seq = 0;
+// 日本時間の壁の時刻で予定を作る（コネクタが返す形）
+const ev = (title, s, e, more) => Object.assign({ id: 'e' + (++seq), summary: title, start: { dateTime: s + ':00+09:00' }, end: { dateTime: e + ':00+09:00' } }, more || {});
+const allDay = (title, s, e, more) => Object.assign({ id: 'e' + (++seq), summary: title, start: { date: s }, end: { date: e } }, more || {});
+const cal = (ym, raws, ignore) => ({ events: L.eventsForMonth(ym, raws.map(r => L.normEvent(r, ME)).filter(Boolean), ignore) });
+const month = (ym, raws, now, opt) => L.computeMonth(ym, cal(ym, raws, opt && opt.ignore), (opt && opt.edits) || {}, Object.assign({}, SET, opt && opt.set), ME, now);
+const H = h => Math.round(h * 60);
 
-// 1. 種類の判定（上から順に最初に当たった1つ）
-const K = (t, d) => L.classify(t, d || '2026-12-02', {});
-assert.strictEqual(K('出勤（なし）'), 'void');
-assert.strictEqual(K('有休'), 'leave');
-assert.strictEqual(K('休み'), 'off');
-assert.strictEqual(K('じぶん｜外部訪問'), 'ext');
-assert.strictEqual(K('外部支援（訪問ヘルパー）'), 'ext');
-assert.strictEqual(K('訪問看護'), 'unknown');                    // 名前なしの「訪問」は数えない
-assert.strictEqual(K('夜勤', '2026-12-05'), 'sat');              // 土曜に始まる夜勤
-assert.strictEqual(K('じぶん｜夜勤', '2026-12-04'), 'gh');        // 土曜以外の夜勤は GH
-assert.strictEqual(K('出勤'), 'gh'); assert.strictEqual(K('じぶん｜GH勤務'), 'gh'); assert.strictEqual(K('じぶん｜通院同行（午後）'), 'gh');
-assert.strictEqual(K('研修'), 'unknown');
-assert.strictEqual(L.classify('研修', '2026-12-02', { '研修': 'gh' }), 'gh');
-assert.strictEqual(L.classify('研修', '2026-12-02', { '研修': 'none' }), 'notmine');
-// 2. 自分の予定だけ
-assert.strictEqual(L.isMine('じぶん｜GH勤務'), true); assert.strictEqual(L.isMine('出勤'), true);
-assert.strictEqual(L.isMine('べつの人｜夜勤（代勤：じぶん）'), false);
-assert.strictEqual(L.normEvent(ev('べつの人｜GH勤務', '2026-12-02T09:00', '2026-12-02T17:00')), null);
-// 3. 朝5:00（UTCでは前の日）が前の日にならない
-assert.strictEqual(L.normEvent({ id: 'z', summary: '出勤', start: { dateTime: '2026-12-22T20:00:00Z' }, end: { dateTime: '2026-12-23T04:00:00Z' } }).s, '2026-12-23T05:00');
+// --- 種類の判定（C-3 の表） ---
+[['出勤', 'gh'], ['夜勤', 'night'], [ME + '｜GH勤務', 'gh'], [ME + '｜外部訪問', 'ext'], [ME + '｜外部支援', 'ext'], ['外部支援（訪問ヘルパー）', 'ext'],
+ [ME + '｜通院同行（病院）', 'gh'], [ME + '｜夜勤', 'night'], ['休み', 'off'], [ME + '｜休み', 'off'], ['有休', 'leave'], [ME + '｜有休', 'leave'],
+ ['（なし）' + ME + '｜GH勤務', 'cancel'], ['訪問看護', 'unknown'], ['（なし）' + ME + '｜休み', 'cancel'], [ME + '|訪問', 'ext'], [ME + '｜会議', 'gh'], ['(なし)出勤', 'cancel']
+].forEach(([t, k]) => assert.strictEqual(L.classify(t, ME), k, t));
+// 自分の予定だけ（C-1）。#8: ほかの人の予定は、中に名前があっても使わない
+assert.strictEqual(L.isMine('社長｜夜勤（代勤：' + ME + '）', ME), false);
+assert.strictEqual(L.normEvent(ev('社長｜夜勤（代勤：' + ME + '）', '2026-12-16T17:00', '2026-12-17T10:00'), ME), null);
+assert.strictEqual(L.normEvent(ev('べつの人｜GH勤務', '2026-12-16T10:00', '2026-12-16T18:00'), ME), null);
+assert.strictEqual(L.isMine('出勤', ME), true);
+assert.strictEqual(L.isMine('（なし）' + ME + '｜GH勤務', ME), true);
+assert.strictEqual(L.isMine('（なし）べつの人｜GH勤務', ME), false);
+// 説明欄は控えに入れない
+const withDesc = L.normEvent(Object.assign(ev('出勤', '2026-12-16T10:00', '2026-12-16T18:00'), { description: 'ひみつ', colorId: '10', recurringEventId: 'r1', updated: 'u' }), ME);
+assert.deepStrictEqual(Object.keys(withDesc).sort(), ['allDay', 'colorId', 'end', 'id', 'recurringEventId', 'start', 'title', 'updated']);
+assert.strictEqual(withDesc.start, '2026-12-16T10:00:00+09:00');
+assert.strictEqual(L.normEvent({ id: 'x', summary: '出勤', status: 'cancelled', start: { dateTime: '2026-12-16T10:00:00+09:00' }, end: { dateTime: '2026-12-16T18:00:00+09:00' } }, ME), null);
 
-// 4. 1か月の集計
-const raws = [
-  ev('出勤', '2026-12-01T14:00', '2026-12-01T18:30'), ev('じぶん｜外部訪問', '2026-12-01T18:30', '2026-12-01T20:30'), ev('出勤', '2026-12-01T20:30', '2026-12-01T22:00'),  // GH 6h（休憩なし）＋外部2h
-  ev('出勤', '2026-12-02T14:00', '2026-12-02T22:00'),                                   // 8h → 休憩1h引いて7h
-  ev('出勤', '2026-12-03T14:00', '2026-12-03T22:00'), ev('じぶん｜通院同行', '2026-12-03T15:00', '2026-12-03T16:00'),   // 重なりは二重に数えない → 7h
-  ev('夜勤', '2026-12-05T17:00', '2026-12-06T10:00'),                                   // 土曜夜勤 17h（別の枠）
-  ev('じぶん｜夜勤', '2026-12-08T17:00', '2026-12-09T10:00'),                           // 火曜の夜勤は GH 17h → 16h
-  ev('べつの人｜GH勤務', '2026-12-09T09:00', '2026-12-09T17:00'),                        // 使わない
-  ev('有休', '2026-12-10T14:00', '2026-12-10T22:00'),
-  ev('休み', '2026-12-11T14:00', '2026-12-11T22:00'), ev('出勤', '2026-12-11T20:00', '2026-12-11T23:00'),   // 休みと重なる勤務 → ？
-  ev('出勤', '2026-12-16T14:00', '2026-12-16T22:00'),                                   // これから（予定）
-  ev('夜勤', '2026-12-19T17:00', '2026-12-20T10:00'),                                   // これからの土曜夜勤
-  allDay('休み', '2026-12-25', '2026-12-29'), ev('じぶん｜外部訪問', '2026-12-28T18:30', '2026-12-28T20:30'),  // 終日の休みの日に残った勤務 → ？
-  ev('研修', '2026-12-30T10:00', '2026-12-30T12:00')                                    // 知らないタイトル → ？
-];
-const m12 = month('2026-12', raws);
-let r = L.computeMonth(m12, null, SET, {}, '2026-12-14T12:00');
-assert.strictEqual(H(r.done130), 8 + 7 + 7 + 16);        // 38
-assert.strictEqual(H(r.plan130), 7);
-assert.deepStrictEqual(r.sat.map(H), [17, 17]); assert.deepStrictEqual(r.satN, [1, 1]);
-assert.strictEqual(r.extN, 1);
-assert.deepStrictEqual(r.leaveDates, ['2026-12-10']);
-assert.deepStrictEqual(r.qDates, ['2026-12-11', '2026-12-28']);
-assert.strictEqual(r.unknown.length, 1);
-assert.deepStrictEqual(r.items.filter(i => i.allDay).map(i => i.date), ['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28']);   // 12/29 は入れない
-assert.strictEqual(r.days['2026-12-01'].brk, 0); assert.strictEqual(r.days['2026-12-02'].brk, 60);
-assert.strictEqual(r.next.s, '2026-12-16T14:00');
-// 有給の日を予定の時間ぶん入れる設定
-assert.strictEqual(H(L.computeMonth(m12, null, Object.assign({}, SET, { leaveCount: 'sched' }), {}, '2026-12-14T12:00').done130), 38 + 7);
-// 休憩を引かない設定
-assert.strictEqual(H(L.computeMonth(m12, null, Object.assign({}, SET, { breakRule: 'none' }), {}, '2026-12-14T12:00').done130), 8 + 8 + 8 + 17);
-// 土曜夜勤の仮眠を2時間引く設定
-assert.deepStrictEqual(L.computeMonth(m12, null, Object.assign({}, SET, { satNap: 120 }), {}, '2026-12-14T12:00').sat.map(H), [15, 15]);
-// 「？」を「勤務した」と決めたら数える
-m12.decisions['2026-12-28'] = 'worked';
-r = L.computeMonth(m12, null, SET, {}, '2026-12-31T23:59');
-assert.strictEqual(H(r.done130), 38 + 7 + 2); assert.deepStrictEqual(r.qDates, ['2026-12-11']);
+const END = '2027-12-31T23:59';   // ぜんぶ済みになる「今」
+// #1 土曜夜勤: 夜のクエスト 17時間・1回。130時間の枠は増えない
+let m = month('2026-12', [ev('夜勤', '2026-12-19T17:00', '2026-12-20T10:00')], END);
+assert.strictEqual(m.satDoneMin, H(17)); assert.strictEqual(m.satDoneCount, 1); assert.strictEqual(m.doneMin, 0); assert.strictEqual(m.planMin, 0);
+assert.strictEqual(m.workdays, 1);
+// #2 金曜の夜勤: gh として 17時間 − 休憩1時間 ＝ 16時間。12/18 の分
+m = month('2026-12', [ev('夜勤', '2026-12-18T17:00', '2026-12-19T10:00')], END);
+assert.strictEqual(m.doneMin, H(16)); assert.strictEqual(m.satDoneMin, 0); assert.deepStrictEqual(m.dates, ['2026-12-18']);
+// #3 朝5時の出勤は、その日の勤務（前の日にならない）。時刻が UTC で届いても同じ
+m = month('2026-12', [{ id: 'z3', summary: '出勤', start: { dateTime: '2026-12-22T20:00:00Z' }, end: { dateTime: '2026-12-23T01:00:00Z' } }], END);
+assert.deepStrictEqual(m.dates, ['2026-12-23']); assert.strictEqual(m.doneMin, H(5));
+// #4 終日の「休み」12/25〜28（end 12/29）: 4日が休み。12/29 は普通の日
+m = month('2026-12', [allDay('休み', '2026-12-25', '2026-12-29')], END);
+assert.deepStrictEqual(m.dates, ['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28']);
+assert.ok(m.entries.every(x => x.kind === 'off' && x.allDay)); assert.strictEqual(m.doneMin, 0);
+// #5（計算の所だけ）終日の休みの日に外部訪問が残っている → 「？」。数えない。「勤務した」の記録があれば2時間
+const v5 = ev(ME + '｜外部訪問', '2026-12-28T18:30', '2026-12-28T20:30');
+m = month('2026-12', [allDay('休み', '2026-12-28', '2026-12-29'), v5], END);
+assert.deepStrictEqual(m.qDates, ['2026-12-28']); assert.strictEqual(m.doneMin, 0); assert.strictEqual(m.workdays, 0);
+m = month('2026-12', [allDay('休み', '2026-12-28', '2026-12-29'), v5], END, { edits: { [v5.id]: { date: '2026-12-28', actual: { kind: 'ext', start: '2026-12-28T18:30:00+09:00', end: '2026-12-28T20:30:00+09:00' }, source: 'calendar', write: { state: 'none' } } } });
+assert.deepStrictEqual(m.qDates, []); assert.strictEqual(m.doneMin, H(2)); assert.strictEqual(m.extDoneMin, H(2));
+// #6 同じ日に3本: 130時間の枠 8時間、休憩なし（GHは6時間）、勤務日1日
+m = month('2027-01', [ev('出勤', '2027-01-04T14:00', '2027-01-04T18:30'), ev(ME + '｜外部訪問', '2027-01-04T18:30', '2027-01-04T20:30'), ev('出勤', '2027-01-04T20:30', '2027-01-04T22:00')], END);
+assert.strictEqual(m.doneMin, H(8)); assert.strictEqual(m.days['2027-01-04'].brk, 0); assert.strictEqual(m.workdays, 1); assert.strictEqual(m.extDoneMin, H(2));
+// #7 10:00〜18:00 は 7時間（8時間 − 休憩1時間）
+m = month('2026-12', [ev('出勤', '2026-12-16T10:00', '2026-12-16T18:00')], END);
+assert.strictEqual(m.doneMin, H(7));
+// 6時間（14:00〜18:30＋20:30〜22:00）は引かない。休憩なしの設定なら8時間のまま
+m = month('2026-12', [ev('出勤', '2026-12-16T14:00', '2026-12-16T18:30'), ev('出勤', '2026-12-16T20:30', '2026-12-16T22:00')], END);
+assert.strictEqual(m.doneMin, H(6));
+m = month('2026-12', [ev('出勤', '2026-12-16T10:00', '2026-12-16T18:00')], END, { set: { breakRule: 'none' } });
+assert.strictEqual(m.doneMin, H(8));
+// #9 取り消しは数えない
+m = month('2026-12', [ev('（なし）' + ME + '｜GH勤務', '2026-12-16T10:00', '2026-12-16T18:00')], END);
+assert.strictEqual(m.doneMin, 0); assert.strictEqual(m.entries[0].kind, 'cancel'); assert.deepStrictEqual(m.qDates, []);
+// #10
+m = month('2026-12', [ev('外部支援（訪問ヘルパー）', '2026-12-16T10:00', '2026-12-16T12:00'), ev(ME + '｜通院同行（病院）', '2026-12-17T10:00', '2026-12-17T12:00')], END);
+assert.deepStrictEqual(m.entries.map(x => x.kind), ['ext', 'gh']); assert.strictEqual(m.doneMin, H(4)); assert.strictEqual(m.extDoneMin, H(2));
+// #11 毎週くり返しの「訪問看護」: 「？」に出る。「自分の予定ではない」で消え、次の週の分も出ない
+const w1 = ev('訪問看護', '2026-12-08T10:00', '2026-12-08T11:00', { recurringEventId: 'kango' }), w2 = ev('訪問看護', '2026-12-15T10:00', '2026-12-15T11:00', { recurringEventId: 'kango' });
+m = month('2026-12', [w1, w2], END);
+assert.deepStrictEqual(m.qDates, ['2026-12-08', '2026-12-15']); assert.strictEqual(m.doneMin, 0);
+m = month('2026-12', [w1, w2], END, { ignore: { series: { kango: true }, titles: {} } });
+assert.strictEqual(m.entries.length, 0); assert.deepStrictEqual(m.qDates, []);
+// くり返しでない予定はタイトルで覚える
+m = month('2026-12', [ev('町内会', '2026-12-08T10:00', '2026-12-08T11:00'), ev('出勤', '2026-12-08T14:00', '2026-12-08T16:00')], END, { ignore: { series: {}, titles: { '町内会': true } } });
+assert.strictEqual(m.entries.length, 1); assert.strictEqual(m.doneMin, H(2));
+// unknown を「勤務（GH）」と選んだ記録があれば数える
+m = month('2026-12', [w1], END, { edits: { [w1.id]: { date: '2026-12-08', actual: { kind: 'gh', start: '2026-12-08T10:00:00+09:00', end: '2026-12-08T11:00:00+09:00' }, source: 'calendar', write: { state: 'none' } } } });
+assert.strictEqual(m.doneMin, H(1)); assert.deepStrictEqual(m.qDates, []);
 
-// 5. 月末をまたぐ夜勤（2027-07-31 は土曜）
-const jul = month('2027-07', [ev('夜勤', '2027-07-31T17:00', '2027-08-01T10:00'), ev('じぶん｜夜勤', '2027-07-30T17:00', '2027-07-31T10:00')]);
-const aug = month('2027-08', [ev('出勤', '2027-08-02T14:00', '2027-08-02T22:00')]);
-let a = L.computeMonth(jul, null, SET, {}, '2027-08-10T12:00'), b = L.computeMonth(aug, jul, SET, {}, '2027-08-10T12:00');
-assert.deepStrictEqual([H(a.sat[0]), H(a.done130), H(b.sat[0]), H(b.done130)], [17, 16, 0, 7]);          // 始まった日の月（最初の値）
-const END = Object.assign({}, SET, { crossMonth: 'end' });
-a = L.computeMonth(jul, null, END, {}, '2027-08-10T12:00'); b = L.computeMonth(aug, jul, END, {}, '2027-08-10T12:00');
-assert.deepStrictEqual([H(a.sat[0]), H(a.done130), H(b.sat[0]), H(b.done130)], [0, 16, 17, 7]);           // 終わった日の月
-assert.strictEqual(b.items.filter(i => i.carry).length, 1); assert.deepStrictEqual(b.satN, [1, 0]);
-// 前の月から続く勤務と重なる予定は二重に数えない
-const sep = month('2027-09', [ev('じぶん｜夜勤', '2027-09-30T17:00', '2027-10-01T10:00')]);
-const oct = month('2027-10', [ev('出勤', '2027-10-01T09:00', '2027-10-01T13:00')]);
-assert.strictEqual(H(L.computeMonth(oct, sep, SET, {}, '2027-10-05T12:00').done130), 3);
+// #31 出勤 14:00〜22:00 の中に通院同行 19:30〜20:30: 重なりは1回。8時間 − 休憩1時間 ＝ 7時間
+m = month('2026-12', [ev('出勤', '2026-12-16T14:00', '2026-12-16T22:00'), ev(ME + '｜通院同行（病院）', '2026-12-16T19:30', '2026-12-16T20:30')], END);
+assert.strictEqual(m.doneMin, H(7));
+// 外部支援が出勤と重なる: 重なった分は gh。外部（青）は重ならない分だけ
+m = month('2026-12', [ev('出勤', '2026-12-16T14:00', '2026-12-16T18:00'), ev(ME + '｜外部訪問', '2026-12-16T17:00', '2026-12-16T19:00')], END);
+assert.strictEqual(m.doneMin, H(5)); assert.strictEqual(m.extDoneMin, H(1));
 
-// 6. アプリで直した予定: 実際を正とし、元の予定は控える
-const m2 = month('2026-12', [ev('出勤', '2026-12-02T14:00', '2026-12-02T22:00')]);
-const id = Object.keys(m2.events)[0];
-m2.edits[id] = { st: 'work', k: null, s: '2026-12-02T14:00', e: '2026-12-02T21:00', sync: 'ok', orig: { title: '出勤', s: '2026-12-02T14:00', e: '2026-12-02T22:00', color: null }, cal: { title: '出勤', s: '2026-12-02T14:00', e: '2026-12-02T21:00' } };
-m2.events[id].e = '2026-12-02T21:00';
-r = L.computeMonth(m2, null, SET, {}, '2026-12-14T12:00');
-assert.strictEqual(H(r.done130), 7); assert.strictEqual(r.items[0].plan.e, '2026-12-02T22:00'); assert.strictEqual(r.conflicts, 0);
-m2.events[id].e = '2026-12-02T20:00';                       // カレンダー側があとで変わった
-assert.strictEqual(L.computeMonth(m2, null, SET, {}, '2026-12-14T12:00').conflicts, 1);
-delete m2.events[id];                                        // カレンダーから消えた → 数えない
-r = L.computeMonth(m2, null, SET, {}, '2026-12-14T12:00');
-assert.deepStrictEqual([r.orphans, r.done130], [1, 0]);
+// 休憩を引く時: その日の gh の最後の1本が済みになった時。それまでは予定分から引く
+const split = [ev('出勤', '2026-12-16T09:00', '2026-12-16T13:00'), ev('出勤', '2026-12-16T14:00', '2026-12-16T18:00')];
+m = month('2026-12', split, '2026-12-16T13:30');
+assert.strictEqual(m.doneMin, H(4)); assert.strictEqual(m.planMin, H(7));
+m = month('2026-12', split, '2026-12-16T18:00');           // ちょうど終わりの時刻は「済み」
+assert.strictEqual(m.doneMin, H(7)); assert.strictEqual(m.planMin, H(7));
+m = month('2026-12', split, '2026-12-16T08:00');
+assert.strictEqual(m.doneMin, 0); assert.strictEqual(m.planMin, H(7));
+let n = L.monthNumbers(m, 130);
+assert.strictEqual(n.remainMin, H(130)); assert.strictEqual(n.shortMin, H(123)); assert.strictEqual(n.reach, false);
 
-// 7. レベル・ボスのHP
-assert.strictEqual(L.levelOf(0), 1); assert.strictEqual(L.levelOf(130 * 60), 27); assert.strictEqual(L.jobIdx(26), 1); assert.strictEqual(L.JOBS[5].id, 'yusha');
+// 有休: 0時間（初期）。「元の予定の時間」の設定なら gh として入る。終日の有休は0時間
+const lv = [ev('有休', '2026-12-16T10:00', '2026-12-16T18:00'), allDay(ME + '｜有休', '2026-12-17', '2026-12-18')];
+m = month('2026-12', lv, END);
+assert.strictEqual(m.doneMin, 0); assert.deepStrictEqual(m.leaveDates, ['2026-12-16', '2026-12-17']); assert.strictEqual(m.workdays, 0);
+m = month('2026-12', lv, END, { set: { leaveHours: 'planned' } });
+assert.strictEqual(m.doneMin, H(7)); assert.strictEqual(m.workdays, 0);
+// 時間のある休みと重なる勤務は「？」。重ならない勤務はそのまま数える
+m = month('2026-12', [ev('休み', '2026-12-16T10:00', '2026-12-16T18:00'), ev('出勤', '2026-12-16T12:00', '2026-12-16T14:00'), ev('出勤', '2026-12-16T19:00', '2026-12-16T21:00')], END);
+assert.deepStrictEqual(m.qDates, ['2026-12-16']); assert.strictEqual(m.doneMin, H(2));
+
+// 端のケース（I章）: 月末をまたぐ夜勤は始まった日の月。12/31 22:00 開始は12月
+const jul = [ev('夜勤', '2027-07-31T17:00', '2027-08-01T10:00')];
+assert.strictEqual(month('2027-07', jul, END).satDoneMin, H(17)); assert.strictEqual(month('2027-08', jul, END).entries.length, 0);
+const dec31 = [ev('出勤', '2026-12-31T22:00', '2027-01-01T06:00')];
+assert.strictEqual(month('2026-12', dec31, END).doneMin, H(7)); assert.strictEqual(month('2027-01', dec31, END).doneMin, 0);
+// 月をまたぐ終日の休みは、それぞれの月の日だけ
+const span = [allDay('休み', '2026-12-30', '2027-01-03')];
+assert.deepStrictEqual(month('2026-12', span, END).dates, ['2026-12-30', '2026-12-31']);
+assert.deepStrictEqual(month('2027-01', span, END).dates, ['2027-01-01', '2027-01-02']);
+// 予定が1本も無い月は0
+m = month('2027-03', [], END); assert.strictEqual(m.doneMin, 0); assert.strictEqual(L.monthNumbers(m, 130).remainMin, H(130));
+
+// アプリの記録（edits）がある予定は、記録が正。読み直しで上書きしない
+const fix = ev('出勤', '2026-12-17T14:00', '2026-12-17T22:00');
+m = month('2026-12', [fix], END, { edits: { [fix.id]: { date: '2026-12-17', actual: { kind: 'gh', start: '2026-12-17T14:00:00+09:00', end: '2026-12-17T20:00:00+09:00' }, source: 'calendar', write: { state: 'ok' } } } });
+assert.strictEqual(m.doneMin, H(6)); assert.strictEqual(m.entries[0].edited, true);
+// 行かなかった（off）にした勤務は数えない。時刻は元のまま持つ
+m = month('2026-12', [fix], END, { edits: { [fix.id]: { date: '2026-12-17', actual: { kind: 'off' }, source: 'calendar', write: { state: 'ok' } } } });
+assert.strictEqual(m.doneMin, 0); assert.strictEqual(m.entries[0].s, '2026-12-17T14:00');
+// まだカレンダーに書けていない「足した予定」は数える。書けた後で消えた予定は数えない
+m = month('2026-12', [], END, { edits: { 'add-1': { date: '2026-12-17', original: {}, actual: { kind: 'gh', start: '2026-12-17T10:00:00+09:00', end: '2026-12-17T12:00:00+09:00' }, source: 'added', write: { state: 'failed' } } } });
+assert.strictEqual(m.doneMin, H(2)); assert.strictEqual(m.failCount, 1);
+m = month('2026-12', [], END, { edits: { gone1: { date: '2026-12-17', original: { title: '出勤', start: '2026-12-17T10:00:00+09:00', end: '2026-12-17T12:00:00+09:00' }, actual: { kind: 'gh', start: '2026-12-17T10:00:00+09:00', end: '2026-12-17T12:00:00+09:00' }, source: 'calendar', write: { state: 'ok' } } } });
+assert.strictEqual(m.doneMin, 0); assert.strictEqual(m.goneCount, 1);
+
+// #16 済み132時間 → Lv27・戦士。「次のレベルまで あと3時間」
+assert.strictEqual(L.levelOf(H(132)), 27); assert.strictEqual(L.JOBS[L.jobIdx(27)].name, '戦士'); assert.strictEqual(L.fmtHM(L.toNextLevel(H(132))), '3時間');
+assert.strictEqual(L.levelOf(0), 1); assert.strictEqual(L.levelOf(H(4.99)), 1); assert.strictEqual(L.levelOf(H(5)), 2);
+assert.deepStrictEqual([1, 25, 26, 78, 156, 234, 312, 999].map(lv => L.JOBS[L.jobIdx(lv)].id), ['minarai', 'minarai', 'senshi', 'kenshi', 'kishi', 'seikishi', 'yusha', 'yusha']);
+assert.deepStrictEqual([0, 49.9, 50, 200, 500, 1000].map(h => L.PETS[L.petIdx(H(h))].name), ['コロン', 'コロン', 'ピコ', 'ピコル', 'ピコラス', 'ピコラード']);
+assert.strictEqual(L.xpMin({ '2026-11': { doneMin: 600 }, '2026-12': { doneMin: 120 }, '2027-01': { doneMin: 60 }, '2027-02': { doneMin: 999 } }, '2026-12', '2027-01'), 180);
+// #17 132時間を120時間に直す → 6体目の HP は残り10時間
+let b = L.bossState(L.bossHp(130), H(120));
+assert.strictEqual(b.cur, 5); assert.strictEqual(b.left[5], H(10)); assert.deepStrictEqual(b.left.slice(0, 5), [0, 0, 0, 0, 0]);
+b = L.bossState(L.bossHp(130), H(62));
+assert.strictEqual(b.cur, 3); assert.strictEqual(b.left[3], H(8)); assert.strictEqual(b.left[4], H(30));
+b = L.bossState(L.bossHp(130), H(10)); assert.strictEqual(b.cur, 1);      // ちょうど地点なら倒した
+b = L.bossState(L.bossHp(130), H(138)); assert.strictEqual(b.cur, 6); assert.strictEqual(b.overMin, H(8));
+// #18 ボスのHP: 130 → 10・15・20・25・30・30。120・100・140 はボスの章の例のとおり
 assert.deepStrictEqual(L.bossHp(130), [10, 15, 20, 25, 30, 30]);
-assert.deepStrictEqual(L.bossHp(120), [9.5, 14, 18.5, 23, 27.5, 27.5]);
 assert.deepStrictEqual(L.bossPoints(L.bossHp(130)), [10, 25, 45, 70, 100, 130]);
-for (let t = 40; t <= 200; t += 2.5) assert.strictEqual(L.bossHp(t).reduce((x, y) => x + y, 0), Math.round(t * 2) / 2);
-assert.deepStrictEqual(L.bossState(L.bossHp(130), 62 * 60), { idx: 3, hp: 1500, left: 480, defeated: 3, over: 0 });
-assert.strictEqual(L.bossState(L.bossHp(130), 140 * 60).over, 600);
+assert.deepStrictEqual(L.bossHp(120), [9.5, 14, 18.5, 23, 27.5, 27.5]);
+assert.deepStrictEqual(L.bossHp(100), [7.5, 11.5, 15.5, 19.5, 23, 23]);
+assert.deepStrictEqual(L.bossHp(140), [10.5, 16, 21.5, 27, 32.5, 32.5]);
+for (let t = 60; t <= 200; t += 5) { const hp = L.bossHp(t); assert.strictEqual(hp.reduce((a, c) => a + c, 0), t); assert.ok(hp.every(h => h >= 0.5 && h * 2 === Math.floor(h * 2))); }
+assert.strictEqual(L.bossHp(130, [1, 1, 1, 1, 1, 100]).reduce((a, c) => a + c, 0), 130);
+// #19 2026年12月は街5つ（5・7・7・7・5日）、2027年1月は街4つ（9・7・7・8日）
+assert.deepStrictEqual(L.weeks('2026-12').map(w => w.days), [5, 7, 7, 7, 5]);
+assert.deepStrictEqual(L.weeks('2027-01').map(w => w.days), [9, 7, 7, 8]);
+assert.deepStrictEqual(L.weeks('2027-02').map(w => w.days), [6, 7, 7, 8]);
+for (let y = 2026; y <= 2031; y++) for (let mo = 1; mo <= 12; mo++) { const wk = L.weeks(y + '-' + L.pad(mo)); assert.ok(wk.length === 4 || wk.length === 5); assert.strictEqual(wk.reduce((a, w) => a + w.days, 0), L.daysInMonth(y + '-' + L.pad(mo))); }
 
-// 8. 明細
-const slip = { earn: [{ n: '基本給', a: 1000 }, { n: '普通残業', a: 340 }], ded: [{ n: '健康保険', a: 100 }], earnTotal: 1340, dedTotal: 100, net: 1240, workDays: 20, leaveLeft: 8, closeDate: '2026-11-30', payDate: '2026-12-25' };
-assert.deepStrictEqual(L.sumCheck(slip), []);
-assert.strictEqual(L.sumCheck(Object.assign({}, slip, { net: 1200 })).length, 1);
-assert.strictEqual(L.fantasyName('基本給'), '報酬の金貨'); assert.strictEqual(L.fantasyName('深夜手当'), null); assert.strictEqual(L.fantasyName('深夜手当', true), '月夜の手当');
-const sums = { '2026-11': { s: 34 * 60, d: 120 * 60, t: 130 } };
-assert.strictEqual(L.rateInfo({ '2026-11': slip }, sums, {}, 'sat').rate, null);                     // 確認済みでない月は単価に使わない
-assert.strictEqual(L.rateInfo({ '2026-11': slip }, sums, { '2026-11': true }, 'sat').rate, 10);
-assert.strictEqual(L.rateInfo({ '2026-11': Object.assign({}, slip, { otMin: 17 * 60 }) }, sums, {}, 'sat').rate, 20);   // 手で入れた残業時間
-let pc = L.payChecks(slip, { daysNoLeave: 20, daysWithLeave: 21, attMode: null, prev: null, otMin: 34 * 60, rateOthers: 10 });
-assert.deepStrictEqual([pc.days.st, pc.learn, pc.prev.st, pc.ot.st], ['ok', 'noLeave', 'na', 'ok']);
-pc = L.payChecks(slip, { daysNoLeave: 19, daysWithLeave: 19, attMode: 'noLeave', prev: Object.assign({}, slip, { earn: [{ n: '基本給', a: 900 }] }), otMin: 34 * 60, rateOthers: 15 });
-assert.deepStrictEqual([pc.days.st, pc.prev.st, pc.ot.st, pc.allOk], ['ng', 'ng', 'ng', false]);
-assert.strictEqual(L.latestSlip({ '2026-11': slip }).close, '2026-11-30');
-assert.strictEqual(L.payDayGuess({}, '2027-01').text, '1月末ごろ');
-assert.strictEqual(L.payDayGuess({ '2026-11': slip }, '2027-01').text, '1月25日（月）ごろ');
-console.log('logic ok');
+// ゴールド・ポーション・次のクエスト・言い方
+m = month('2026-12', [ev('夜勤', '2026-12-19T17:00', '2026-12-20T10:00'), ev('出勤', '2026-12-16T10:00', '2026-12-16T18:00')], END);
+assert.strictEqual(L.otMin(m, SET), H(17)); assert.strictEqual(L.goldYen(H(17), 1271), 21600); assert.strictEqual(L.goldYen(H(17), null), null);
+assert.strictEqual(L.otMin(Object.assign({}, m, { doneMin: H(133) }), Object.assign({}, SET, { overtimeScope: 'satNightPlusOver' })), H(20));
+assert.deepStrictEqual(L.potionLeft(8, '2026-10-31', ['2026-10-30', '2026-11-05', '2026-11-05', '2026-12-08', '2026-12-20'], '2026-12-14'), { left: 6, used: 2, days: ['2026-11-05', '2026-12-08'] });
+assert.strictEqual(L.potionLeft(null, null, [], '2026-12-14'), null);
+m = month('2026-12', [ev('出勤', '2026-12-15T14:00', '2026-12-15T22:00'), ev('夜勤', '2026-12-19T17:00', '2026-12-20T10:00'), allDay('休み', '2026-12-14', '2026-12-15')], '2026-12-14T09:00');
+let q = L.nextQuest([m], '2026-12-14T09:00'); assert.strictEqual(q.date, '2026-12-15'); assert.strictEqual(q.now, false);
+q = L.nextQuest([m], '2026-12-15T15:00'); assert.strictEqual(q.now, true); assert.strictEqual(q.e, '2026-12-15T22:00');
+q = L.nextQuest([m], '2026-12-15T22:00'); assert.strictEqual(q.date, '2026-12-19');
+assert.strictEqual(L.nextQuest([m], '2026-12-21T00:00'), null);
+assert.strictEqual(L.fmtHM(735), '12時間15分'); assert.strictEqual(L.fmtHM(720), '12時間'); assert.strictEqual(L.fmtHM(0), '0時間');
+assert.strictEqual(L.fmtDate('2026-12-15'), '12/15（火）'); assert.strictEqual(L.fmtRange('2026-12-19T17:00', '2026-12-20T10:00'), '17:00〜翌10:00');
+assert.strictEqual(L.fmtRange('2026-12-15T14:00', '2026-12-15T22:00'), '14:00〜22:00');
+// #29 端末の時間帯が日本でなくても、日付・曜日・土曜の判定は変わらない（このファイルを TZ を変えて回す）
+assert.strictEqual(L.dow('2026-12-19'), 6); assert.strictEqual(L.bucket('night', '2026-12-19'), 'sat'); assert.strictEqual(L.bucket('night', '2026-12-18'), 'gh');
+assert.strictEqual(L.msToWall(Date.UTC(2026, 11, 18, 15, 30)), '2026-12-19T00:30');
+
+console.log('logic ok  TZ=' + (process.env.TZ || '(none)'));

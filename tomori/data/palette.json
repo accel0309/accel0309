@@ -1,16 +1,311 @@
 {
-  "note": "1文字=1色。'.' は透明。P〜Z は差し替え用（絵ごとに下の色へ割り当てる）。",
-  "colors": {
-    "0": "#060818", "1": "#101a3c", "2": "#1c2a5e", "3": "#2f4590", "4": "#4d74d6",
-    "5": "#8fb4ff", "6": "#d6e6ff", "7": "#ffffff", "8": "#f6eed8", "9": "#d9c9a0",
-    "a": "#8c7648", "b": "#5a4526", "c": "#3a2a16", "d": "#ffd75e", "e": "#ffab2e",
-    "f": "#e0611f", "g": "#b8321e", "h": "#7a1a1a", "i": "#ff8fa3", "j": "#ffc9d4",
-    "k": "#c04f8a", "l": "#6a2a6a", "m": "#9a5fd0", "n": "#c9a5ff", "o": "#2a6b3a",
-    "p": "#3fa34d", "q": "#7fd957", "r": "#c9f08a", "s": "#1f5f5f", "t": "#2fa5a0",
-    "u": "#7fe0d0", "v": "#1a4a8a", "w": "#3f8fd0", "x": "#9fd8f0", "y": "#e8d08a",
-    "z": "#c8a050", "A": "#f2c79a", "B": "#d99a6a", "C": "#a8683f", "D": "#6b6f80",
-    "E": "#a0a6b8", "F": "#3c4052", "G": "#d8dce8", "H": "#5c3a7a", "I": "#2a1c40",
-    "J": "#ff5a5a", "K": "#fff3b0", "L": "#b0f0ff", "M": "#7a5a3a", "N": "#4a6a2a"
+ "note": "GH勤務アプリ ドット絵の共通パレット。キー1文字でドット絵を書く（.は透明）",
+ "colors": [
+  {
+   "key": ".",
+   "name": "clear",
+   "hex": null,
+   "use": "透明"
   },
-  "slots": "PQRSTUVWXYZ"
+  {
+   "key": "0",
+   "name": "outline",
+   "hex": "#1b1e34",
+   "use": "輪郭（外側の線は全部これ）"
+  },
+  {
+   "key": "1",
+   "name": "ink",
+   "hex": "#2b2d4a",
+   "use": "一番暗い影・内側の線（暗い素材）"
+  },
+  {
+   "key": "2",
+   "name": "night0",
+   "hex": "#0c1024",
+   "use": "画面の一番奥の背景"
+  },
+  {
+   "key": "3",
+   "name": "night1",
+   "hex": "#141a3a",
+   "use": "窓の中・背景"
+  },
+  {
+   "key": "4",
+   "name": "night2",
+   "hex": "#20295a",
+   "use": "窓の中（明るめ）・バーの空き"
+  },
+  {
+   "key": "5",
+   "name": "night3",
+   "hex": "#33407e",
+   "use": "窓の内側の線・区切り"
+  },
+  {
+   "key": "6",
+   "name": "night4",
+   "hex": "#5465a8",
+   "use": "押せない物・遠景"
+  },
+  {
+   "key": "W",
+   "name": "white",
+   "hex": "#f6f2e6",
+   "use": "文字・光・経験値バー"
+  },
+  {
+   "key": "w",
+   "name": "gray1",
+   "hex": "#c6c8d9",
+   "use": "サブ文字・銀の明るい所"
+  },
+  {
+   "key": "g",
+   "name": "gray2",
+   "hex": "#8b8fae",
+   "use": "銀・石の中間"
+  },
+  {
+   "key": "G",
+   "name": "gray3",
+   "hex": "#575b7d",
+   "use": "銀・石の影"
+  },
+  {
+   "key": "S",
+   "name": "skin1",
+   "hex": "#ffd9b3",
+   "use": "肌・明"
+  },
+  {
+   "key": "s",
+   "name": "skin2",
+   "hex": "#f0ae84",
+   "use": "肌・影"
+  },
+  {
+   "key": "k",
+   "name": "skin3",
+   "hex": "#c3735a",
+   "use": "肌・濃い影・口"
+  },
+  {
+   "key": "T",
+   "name": "brown1",
+   "hex": "#d39a5b",
+   "use": "木・革・明"
+  },
+  {
+   "key": "t",
+   "name": "brown2",
+   "hex": "#9a5d33",
+   "use": "木・革・中／茶髪"
+  },
+  {
+   "key": "x",
+   "name": "brown3",
+   "hex": "#633922",
+   "use": "木・革・影"
+  },
+  {
+   "key": "X",
+   "name": "brown4",
+   "hex": "#3d2219",
+   "use": "木・革・一番暗い"
+  },
+  {
+   "key": "F",
+   "name": "red1",
+   "hex": "#ff7a6b",
+   "use": "赤・明（ボスHPの光）"
+  },
+  {
+   "key": "R",
+   "name": "red2",
+   "hex": "#e03c3c",
+   "use": "赤（ボスHP）"
+  },
+  {
+   "key": "r",
+   "name": "red3",
+   "hex": "#9b2338",
+   "use": "赤・影"
+  },
+  {
+   "key": "q",
+   "name": "red4",
+   "hex": "#5a1630",
+   "use": "赤・一番暗い"
+  },
+  {
+   "key": "V",
+   "name": "gold1",
+   "hex": "#fff1a3",
+   "use": "金・光"
+  },
+  {
+   "key": "Y",
+   "name": "gold2",
+   "hex": "#ffd34e",
+   "use": "金（お金・ゴールド）"
+  },
+  {
+   "key": "y",
+   "name": "gold3",
+   "hex": "#e09a1f",
+   "use": "金・影／窓の金の線"
+  },
+  {
+   "key": "z",
+   "name": "gold4",
+   "hex": "#9c5f13",
+   "use": "金・一番暗い"
+  },
+  {
+   "key": "O",
+   "name": "orange1",
+   "hex": "#ff9a3c",
+   "use": "火・夕焼け・紅葉"
+  },
+  {
+   "key": "o",
+   "name": "orange2",
+   "hex": "#c85a1e",
+   "use": "火・紅葉の影"
+  },
+  {
+   "key": "L",
+   "name": "green1",
+   "hex": "#b8f27a",
+   "use": "緑・光／130hバーの光"
+  },
+  {
+   "key": "E",
+   "name": "green2",
+   "hex": "#5fcf55",
+   "use": "緑（130hバー＝働いた分）"
+  },
+  {
+   "key": "e",
+   "name": "green3",
+   "hex": "#2b9a4a",
+   "use": "緑・影"
+  },
+  {
+   "key": "D",
+   "name": "green4",
+   "hex": "#17603f",
+   "use": "森・濃い影"
+  },
+  {
+   "key": "d",
+   "name": "green5",
+   "hex": "#0f3b30",
+   "use": "森・一番暗い"
+  },
+  {
+   "key": "J",
+   "name": "teal1",
+   "hex": "#8ff2d6",
+   "use": "ペットの竜・光"
+  },
+  {
+   "key": "j",
+   "name": "teal2",
+   "hex": "#3fc7aa",
+   "use": "ペットの竜"
+  },
+  {
+   "key": "h",
+   "name": "teal3",
+   "hex": "#1e8a85",
+   "use": "ペットの竜・影"
+  },
+  {
+   "key": "C",
+   "name": "blue1",
+   "hex": "#9be0ff",
+   "use": "水・光"
+  },
+  {
+   "key": "B",
+   "name": "blue2",
+   "hex": "#4fa3f7",
+   "use": "青（外部支援）・水"
+  },
+  {
+   "key": "b",
+   "name": "blue3",
+   "hex": "#2e62c9",
+   "use": "青・影・深い水"
+  },
+  {
+   "key": "u",
+   "name": "blue4",
+   "hex": "#20398a",
+   "use": "青・一番暗い"
+  },
+  {
+   "key": "A",
+   "name": "purple1",
+   "hex": "#d6a8ff",
+   "use": "紫・光"
+  },
+  {
+   "key": "P",
+   "name": "purple2",
+   "hex": "#a56ae8",
+   "use": "紫（土曜夜勤）・魔法"
+  },
+  {
+   "key": "p",
+   "name": "purple3",
+   "hex": "#6c3fb5",
+   "use": "紫・影"
+  },
+  {
+   "key": "v",
+   "name": "purple4",
+   "hex": "#3e2475",
+   "use": "紫・一番暗い／影の竜"
+  },
+  {
+   "key": "M",
+   "name": "pink1",
+   "hex": "#ffb3cf",
+   "use": "ほっぺ・花"
+  },
+  {
+   "key": "m",
+   "name": "pink2",
+   "hex": "#ef6f9f",
+   "use": "花・影"
+  },
+  {
+   "key": "i",
+   "name": "ice1",
+   "hex": "#eef8ff",
+   "use": "雪・氷・光"
+  },
+  {
+   "key": "c",
+   "name": "ice2",
+   "hex": "#b9d6f0",
+   "use": "雪の影"
+  },
+  {
+   "key": "a",
+   "name": "sand1",
+   "hex": "#f7dc9c",
+   "use": "砂・麦"
+  },
+  {
+   "key": "f",
+   "name": "sand2",
+   "hex": "#d9b06a",
+   "use": "砂の影"
+  }
+ ]
 }
