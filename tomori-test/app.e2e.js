@@ -1,0 +1,298 @@
+// アプリを本当に動かして確かめる（段階1・2）。カレンダーも db も作りもの。見本の名前・予定はすべて架空
+const assert = require('assert');
+const { chromium } = require('playwright');
+const srv = require('./serve.js');
+const ME = srv.ME, CAL = srv.CAL;
+const at = w => Date.parse(w + ':00+09:00');
+const ev = (id, title, s, e, more) => Object.assign({ id, summary: title, start: { dateTime: s + ':00+09:00' }, end: { dateTime: e + ':00+09:00' }, description: 'ひみつのメモ' }, more || {});
+const allDay = (id, title, s, e) => ({ id, summary: title, start: { date: s }, end: { date: e }, description: 'ひみつのメモ' });
+const DEC = () => [
+  ev('d1', '出勤', '2026-12-01T10:00', '2026-12-01T18:00', { colorId: '10' }),                    // 7時間
+  ev('d2', '夜勤', '2026-12-02T17:00', '2026-12-03T10:00', { colorId: '10' }),                    // 水曜の夜勤 → 16時間
+  ev('d3', '夜勤', '2026-12-05T17:00', '2026-12-06T10:00', { colorId: '10' }),                    // 土曜夜勤 17時間
+  ev('d4', ME + '｜外部訪問', '2026-12-08T18:30', '2026-12-08T20:30', { colorId: '2' }),           // 2時間
+  ev('k1', '訪問看護', '2026-12-09T10:00', '2026-12-09T11:00', { recurringEventId: 'kango' }),     // ？
+  ev('x1', '社長｜夜勤（代勤：' + ME + '）', '2026-12-10T17:00', '2026-12-11T10:00'),               // ほかの人
+  ev('d5', '出勤', '2026-12-15T14:00', '2026-12-15T22:00', { colorId: '10' }),
+  ev('k2', '訪問看護', '2026-12-16T10:00', '2026-12-16T11:00', { recurringEventId: 'kango' }),
+  ev('w_20261217', '出勤', '2026-12-17T14:00', '2026-12-17T22:00', { recurringEventId: 'w', colorId: '10' }),
+  ev('d6', '夜勤', '2026-12-19T17:00', '2026-12-20T10:00', { colorId: '10' }),
+  ev('w_20261224', '出勤', '2026-12-24T14:00', '2026-12-24T22:00', { recurringEventId: 'w', colorId: '10' }),
+  allDay('a1', '休み', '2026-12-28', '2026-12-29'),
+  ev('d7', ME + '｜外部訪問', '2026-12-28T18:30', '2026-12-28T20:30', { colorId: '2' }),
+  ev('j1', '出勤', '2027-01-04T14:00', '2027-01-04T18:30')
+];
+const NOW = at('2026-12-14T09:00');
+
+(async () => {
+  const server = await srv.start(), browser = await chromium.launch();
+  const errors = [];
+  async function ctx(w, h) { return browser.newContext({ viewport: { width: w || 412, height: h || 915 }, deviceScaleFactor: 1 }); }
+  async function open(c, opt) {
+    const page = await c.newPage();
+    page.on('pageerror', e => errors.push(String(e)));
+    page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    await page.addInitScript('window.__opt=' + JSON.stringify(opt) + ';' + srv.MOCK);
+    await page.goto(server.url);
+    return page;
+  }
+  const ready = page => page.waitForFunction(() => window.S && S.boot === 'ready' && S.calState.state !== 'loading' && S.calState.state !== 'idle' && S.progress && S.progress.lastOpenedAt, null, { timeout: 8000 });
+  const db = page => page.evaluate(() => JSON.parse(localStorage.getItem('mockdb') || '{}'));
+  const calls = (page, tool) => page.evaluate(t => window.__calls.filter(c => !t || c.tool === t), tool);
+  const text = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : null; }, sel || '#main');
+  const tap = (page, sel) => page.click(sel);
+  const first = async c => { const p = await open(c, { now: NOW, events: DEC() }); await p.waitForSelector('[data-act=start]'); await tap(p, '[data-act=start]'); await ready(p); return p; };
+  const openDay = async (p, date) => { await tap(p, '[data-tab=quests]'); await tap(p, '[data-act=day][data-date="' + date + '"]'); await p.waitForSelector('[data-act=saveday]'); };
+
+  // ---- #35 読み込みが遅い時: 何も書かず「読み込めへんかった」。profile を作り直さない ----
+  let c = await ctx(), p = await open(c, { now: NOW, events: DEC(), dbSlow: true });
+  await p.evaluate(() => { ST.WAIT_MS = 300; });
+  await p.waitForFunction(() => S.boot === 'unreadable', null, { timeout: 15000 });
+  assert.ok((await text(p)).includes('読み込めへんかった'));
+  assert.deepStrictEqual(Object.keys(await db(p)), []);
+  assert.strictEqual((await calls(p)).length, 0);
+  await c.close();
+
+  // ---- 初めて開く: はじめに → カレンダーを読む → データを作る ----
+  c = await ctx(); p = await open(c, { now: NOW, events: DEC(), page: 3 });
+  await p.waitForSelector('[data-act=start]');
+  assert.ok((await text(p)).includes('ようこそ、冒険者。'));
+  assert.deepStrictEqual(Object.keys(await db(p)), [], '押すまでは何も書かない');
+  await tap(p, '[data-act=start]'); await ready(p);
+  let d = await db(p);
+  assert.deepStrictEqual(Object.keys(d).sort(), ['cal-2026-12', 'cal-2027-01', 'edits-2026-12', 'edits-2027-01', 'profile', 'progress', 'settings'].filter(k => d[k]).sort());
+  assert.ok(d.profile && d.settings && d.progress && d['cal-2026-12'] && d['cal-2027-01']);
+  assert.deepStrictEqual(d.profile, { version: 1, startedMonth: '2026-12', startedAt: '2026-12-14T09:00:00+09:00', calendarId: CAL });
+  assert.strictEqual(d.settings.targetHours, 130);
+  assert.strictEqual(await p.evaluate(() => window.__path), 'data/users/u1');
+  // カレンダーの読み方: GHシフトだけ・期間つき・日本時間・続きをめくる
+  let ls = await calls(p, 'list_events');
+  assert.ok(ls.length >= 8 && ls.every(x => x.server === 'Google Calendar' && x.input.calendarId === CAL && x.input.timeZone === 'Asia/Tokyo' && /^20\d\d-\d\d-\d\dT00:00:00$/.test(x.input.startTime) && x.input.endTime));
+  assert.ok(ls.some(x => x.input.pageToken), '続き（pageToken）をめくる');
+  assert.ok(ls.every(x => x.input.startTime >= '2026-12-01' && x.input.endTime <= '2027-02-01T00:00:00'));
+  // 控えには自分の予定だけ。説明欄・ほかの人の予定は入れない
+  const raw = JSON.stringify(d);
+  assert.ok(!raw.includes('ひみつ') && !raw.includes('社長') && !raw.includes('description'));
+  assert.strictEqual(d['cal-2026-12'].events.length, 12);
+  assert.deepStrictEqual(d['cal-2027-01'].events.map(e => e.id), ['j1']);
+  assert.deepStrictEqual(Object.keys(d['cal-2026-12'].events[0]).sort(), ['allDay', 'colorId', 'end', 'id', 'recurringEventId', 'start', 'title', 'updated'].filter(k => k !== 'updated' || 'updated' in d['cal-2026-12'].events[0]).sort());
+  // ホームの数字: 済み 7+16+2=25時間、予定どおりなら月末 46時間、土曜夜勤 17時間・1回、今のボスは3体目（のこり20時間）
+  let n = await p.evaluate(() => { const n = A.numbers(); return { done: n.n.doneMin, plan: n.n.planMin, sat: n.m.satDoneMin, satN: n.m.satDoneCount, cur: n.boss.cur, left: n.boss.left[2], lv: n.lv, q: n.qCount, next: n.next && n.next.date }; });
+  assert.deepStrictEqual(n, { done: 25 * 60, plan: 46 * 60, sat: 17 * 60, satN: 1, cur: 2, left: 20 * 60, lv: 6, q: 3, next: '2026-12-15' });
+  let t = await text(p);
+  ['今月の冒険（130時間）', '25時間 / 130時間', 'あと 105時間', '予定どおりなら月末 46時間。84時間足りない', '今のボス', 'のこり 20時間 / 20時間', '夜のクエスト', '17時間・1回＋予定1回',
+    'Lv6 見習い', '次のレベルまで あと5時間', '明細を1枚入れると予測が出ます', '宝箱を開けると分かる', '12/15（火）', '14:00〜22:00 出勤', '確かめてほしい日が3件あるで'].forEach(s => assert.ok(t.replace(/\s+/g, ' ').includes(s) || t.replace(/\s+/g, '').includes(s.replace(/\s+/g, '')), 'ホームに「' + s + '」: ' + t));
+  // seen は最初から今の数字（#25: 12/1〜12/14 の済みは反映済み）
+  assert.strictEqual(d.progress.seen.month, '2026-12'); assert.strictEqual(d.progress.seen.monthDoneH, 25); assert.strictEqual(d.progress.seen.level, 6); assert.strictEqual(d.progress.seen.nightH, 17);
+  assert.strictEqual(d.progress.lastOpenedAt, '2026-12-14T09:00:00+09:00');
+  assert.ok((await p.evaluate(() => document.querySelector('[data-tab=quests] .dot'))) !== null, '？がある時はクエストに赤い点');
+
+  // ---- クエスト記録 ----
+  await tap(p, '[data-tab=quests]');
+  t = await text(p);
+  ['2026年12月', '済み 25時間', '予定 21時間', '夜 34時間', '10:00〜18:00 出勤', '17:00〜翌10:00 夜勤', '17:00〜翌10:00 夜のクエスト', '18:30〜20:30 遠征', '？ 訪問看護', '終日 休み'].forEach(s => assert.ok(t.replace(/\s+/g, ' ').includes(s), 'クエスト記録に「' + s + '」'));
+  assert.ok(!t.includes('社長'));
+  // ---- #11 「訪問看護」を「自分の予定ではない」→ 次の週の分も出ない ----
+  await tap(p, '[data-tab=home]'); await tap(p, '[data-act=check]');
+  t = await text(p);
+  assert.ok(t.includes('「訪問看護」10:00〜11:00 って何？') && t.includes('終日「休み」やのに、') && t.includes('遠征 18:30〜20:30 が残ってるで'));
+  await tap(p, '[data-act=qnot]');
+  await p.waitForFunction(() => A.numbers().qCount === 1);
+  d = await db(p);
+  assert.deepStrictEqual(Object.keys(d.ignore.series), ['kango']);
+  assert.ok(!JSON.stringify(d['cal-2026-12']).includes('訪問看護'));
+  // ---- #5 終日の休みの日の遠征: 「勤務した」で2時間入る。カレンダーは触らない ----
+  await tap(p, '[data-act=qworked]');
+  await p.waitForFunction(() => A.numbers().qCount === 0);
+  assert.strictEqual(await p.evaluate(() => A.numbers().n.planMin), 48 * 60);
+  assert.ok((await text(p)).includes('ぜんぶ確かめたで'));
+  assert.strictEqual((await calls(p)).filter(x => x.tool !== 'list_events').length, 0);
+  d = await db(p);
+  assert.strictEqual(d['edits-2026-12'].d7.write.state, 'none'); assert.strictEqual(d['edits-2026-12'].d7.actual.kind, 'ext');
+  await tap(p, '[data-act=back]'); await p.waitForSelector('#tabs:not([hidden])');
+
+  // ---- #12 毎週くり返しの「出勤」の 12/17 分だけ 14:00〜20:00 に直す ----
+  await openDay(p, '2026-12-17');
+  t = await text(p);
+  assert.ok(t.includes('出勤（GH勤務）') && t.includes('予定 14:00〜22:00') && t.includes('行かなかった') && t.includes('有休にした'));
+  assert.strictEqual(await p.evaluate(() => document.querySelector('[data-act=saveday]').disabled), true, '変えるまで保存は押せない');
+  await p.selectOption('select[data-f=eh]', '20');
+  assert.strictEqual(await p.evaluate(() => document.querySelector('select[data-f=eh]').classList.contains('chg')), true, '変えた所は金のふち');
+  await tap(p, '[data-act=saveday]');
+  await p.waitForSelector('#tabs:not([hidden])');
+  let ws = (await calls(p)).filter(x => x.tool !== 'list_events');
+  assert.deepStrictEqual(ws.map(x => [x.tool, x.input]), [['update_event', { calendarId: CAL, eventId: 'w_20261217', notificationLevel: 'NONE', startTime: '2026-12-17T14:00:00', endTime: '2026-12-17T20:00:00', timeZone: 'Asia/Tokyo' }]]);
+  let mc = await p.evaluate(() => window.__cal().events.filter(e => e.recurringEventId === 'w').map(e => [e.id, e.summary, e.end.dateTime, e.colorId, e.description]));
+  assert.deepStrictEqual(mc, [['w_20261217', '出勤', '2026-12-17T20:00:00+09:00', '10', 'ひみつのメモ'], ['w_20261224', '出勤', '2026-12-24T22:00:00+09:00', '10', 'ひみつのメモ']]);
+  d = await db(p);
+  let ed = d['edits-2026-12'].w_20261217;
+  assert.deepStrictEqual(ed.original, { title: '出勤', colorId: '10', start: '2026-12-17T14:00:00+09:00', end: '2026-12-17T22:00:00+09:00', allDay: false });
+  assert.deepStrictEqual(ed.actual, { kind: 'gh', start: '2026-12-17T14:00:00+09:00', end: '2026-12-17T20:00:00+09:00' });
+  assert.strictEqual(ed.write.state, 'ok'); assert.strictEqual(ed.source, 'calendar'); assert.strictEqual(ed.calendarAfterWrite.end, '2026-12-17T20:00:00+09:00');
+  assert.strictEqual(await p.evaluate(() => A.numbers().n.planMin), 46 * 60 + 2 * 60 - 60, '6時間になり休憩が外れる: 7 → 6時間');
+  t = await text(p);
+  assert.ok(t.replace(/\s+/g, ' ').includes('14:00〜20:00 出勤') && t.includes('予定 14:00〜22:00') && t.includes('直した'));
+
+  // ---- #15 直した 12/17 を、カレンダー側で別の時刻に変える → 「カレンダーと違うで」 ----
+  await p.evaluate(() => window.__calSet(cal => { cal.events.forEach(e => { if (e.id === 'w_20261217') e.end = { dateTime: '2026-12-17T21:00:00+09:00' }; }); }));
+  await tap(p, '[data-act=gear]'); await tap(p, '[data-act=reload]');
+  await p.waitForFunction(() => S.comp['2026-12'].mismatchCount === 1);
+  await tap(p, '[data-act=back]'); await p.waitForSelector('#tabs:not([hidden])');
+  assert.ok((await text(p)).includes('カレンダーと違うで'));
+  await tap(p, '[data-act=day][data-date="2026-12-17"]');
+  t = await text(p);
+  assert.ok(t.includes('カレンダーでは 14:00〜21:00 出勤 になってるで') && t.includes('アプリの記録のまま') && t.includes('カレンダーに合わせる'));
+  await tap(p, '[data-act=mmcal]');
+  await p.waitForFunction(() => S.comp['2026-12'].mismatchCount === 0);
+  d = await db(p);
+  assert.ok(!d['edits-2026-12'] || !d['edits-2026-12'].w_20261217, 'カレンダーに合わせる → 記録を消す');
+
+  // ---- #13 12/17 の出勤を「行かなかった」: タイトル「休み」・colorId 8・時刻は元のまま ----
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await tap(p, '[data-act=absent]'); await tap(p, '[data-act=saveday]');
+  await p.waitForSelector('#tabs:not([hidden])');
+  ws = (await calls(p)).filter(x => x.tool !== 'list_events');
+  assert.deepStrictEqual(ws.map(x => [x.tool, x.input]), [['update_event', { calendarId: CAL, eventId: 'w_20261217', notificationLevel: 'NONE', summary: '休み', colorId: '8' }]]);
+  mc = await p.evaluate(() => window.__cal().events.filter(e => e.id === 'w_20261217').map(e => [e.summary, e.start.dateTime, e.end.dateTime, e.colorId, e.description]));
+  assert.deepStrictEqual(mc, [['休み', '2026-12-17T14:00:00+09:00', '2026-12-17T21:00:00+09:00', '8', 'ひみつのメモ']]);
+  assert.strictEqual(await p.evaluate(() => S.comp['2026-12'].days['2026-12-17'].frameMin), 0);
+  // ---- #14 「予定に戻す」: 元のタイトル「出勤」・colorId 10・元の時刻。記録は消える ----
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await tap(p, '[data-act=day][data-date="2026-12-17"]');
+  assert.ok((await text(p)).includes('休み⇔有休 切り替え'));
+  await tap(p, '[data-act=restore]'); await tap(p, '[data-act=saveday]');
+  await p.waitForSelector('#tabs:not([hidden])');
+  ws = (await calls(p)).filter(x => x.tool !== 'list_events');
+  assert.deepStrictEqual(ws.map(x => [x.tool, x.input]), [['update_event', { calendarId: CAL, eventId: 'w_20261217', notificationLevel: 'NONE', summary: '出勤', colorId: '10' }]]);
+  d = await db(p);
+  assert.ok(!d['edits-2026-12'] || !d['edits-2026-12'].w_20261217);
+  assert.strictEqual(await p.evaluate(() => S.comp['2026-12'].days['2026-12-17'].frameMin), 7 * 60, 'カレンダーの今の時刻（14〜21時＝7時間）で数える');
+
+  // ---- #33 「1本足す」→ カレンダーに作る → 「この1本を消す」→ カレンダーから消え、数えない ----
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await openDay(p, '2026-12-21');
+  await tap(p, '[data-act=add]'); await tap(p, '[data-act=addkind][data-kind=night]'); await p.waitForSelector('#sheet select[data-f=sh]'); await tap(p, '[data-act=addkind][data-kind=ext]');
+  await p.selectOption('#sheet select[data-f=sh]', '18'); await p.selectOption('#sheet select[data-f=sm]', '30');
+  await p.selectOption('#sheet select[data-f=eh]', '20'); await p.selectOption('#sheet select[data-f=em]', '30');
+  await tap(p, '[data-act=addok]');
+  assert.ok((await text(p)).includes(ME + '｜外部訪問（遠征）'));
+  await tap(p, '[data-act=saveday]'); await p.waitForSelector('#tabs:not([hidden])');
+  ws = (await calls(p)).filter(x => x.tool !== 'list_events');
+  assert.deepStrictEqual(ws.map(x => [x.tool, x.input]), [['create_event', { calendarId: CAL, summary: ME + '｜外部訪問', startTime: '2026-12-21T18:30:00', endTime: '2026-12-21T20:30:00', timeZone: 'Asia/Tokyo', colorId: '2', notificationLevel: 'NONE', useDefaultReminders: true }]]);
+  d = await db(p);
+  assert.strictEqual(d['edits-2026-12'].new1.source, 'added'); assert.strictEqual(d['edits-2026-12'].new1.write.state, 'ok');
+  assert.strictEqual(await p.evaluate(() => S.comp['2026-12'].days['2026-12-21'].frameMin), 120);
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await tap(p, '[data-act=day][data-date="2026-12-21"]');
+  assert.ok(!(await text(p)).includes('行かなかった'), '足した予定には「行かなかった」を出さない');
+  await tap(p, '[data-act=del]');
+  assert.ok((await text(p, '#dialog')).includes('この1本を消す？ カレンダーからも消えるで'));
+  await tap(p, '[data-act=dyes]'); await tap(p, '[data-act=saveday]'); await p.waitForSelector('#tabs:not([hidden])');
+  ws = (await calls(p)).filter(x => x.tool !== 'list_events');
+  assert.deepStrictEqual(ws.map(x => [x.tool, x.input]), [['delete_event', { calendarId: CAL, eventId: 'new1', notificationLevel: 'NONE' }]]);
+  assert.strictEqual(await p.evaluate(() => window.__cal().events.some(e => e.id === 'new1')), false);
+  assert.strictEqual(await p.evaluate(() => !!S.comp['2026-12'].days['2026-12-21']), false);
+  // ---- #34 どの書き込みも通知なし ----
+  assert.strictEqual(await p.evaluate(() => window.__notified || 0), 0);
+  await c.close();
+
+  // ---- #28 書き込み失敗: アプリの記録は残る。「カレンダーは直せませんでした」と、もう一回 ----
+  c = await ctx(); p = await open(c, { now: NOW, events: DEC(), writeFail: 1 });
+  await p.waitForSelector('[data-act=start]'); await tap(p, '[data-act=start]'); await ready(p);
+  await openDay(p, '2026-12-15');
+  await p.selectOption('select[data-f=sh]', '15'); await tap(p, '[data-act=saveday]');
+  await p.waitForSelector('#tabs:not([hidden])');
+  await p.waitForFunction(() => A.failList().length === 1);
+  d = await db(p);
+  assert.strictEqual(d['edits-2026-12'].d5.write.state, 'failed'); assert.strictEqual(d['edits-2026-12'].d5.actual.start, '2026-12-15T15:00:00+09:00');
+  assert.strictEqual(await p.evaluate(() => S.comp['2026-12'].days['2026-12-15'].frameMin), 7 * 60, 'アプリの記録（15〜22時）で数える');
+  assert.ok((await text(p, '#banner')).includes('カレンダーは直せませんでした（1件）'));
+  assert.ok((await text(p)).includes('まだカレンダーに書けてへん'));
+  await tap(p, '#banner [data-act=retrywrites]');
+  await p.waitForFunction(() => A.failList().length === 0);
+  assert.strictEqual(await p.evaluate(() => window.__cal().events.filter(e => e.id === 'd5')[0].start.dateTime), '2026-12-15T15:00:00+09:00');
+  assert.strictEqual(await p.evaluate(() => window.__notified || 0), 0);
+  // ---- この日は休んだ／有休（#24 の計算は logic のテスト）。未来の日に「行かなかった」もできる ----
+  await tap(p, '[data-act=day][data-date="2026-12-24"]');
+  await tap(p, '[data-act=dayleave]'); await tap(p, '[data-act=saveday]'); await p.waitForSelector('#tabs:not([hidden])');
+  assert.deepStrictEqual(await p.evaluate(() => window.__cal().events.filter(e => e.id === 'w_20261224').map(e => [e.summary, e.colorId, e.start.dateTime])), [['有休', '8', '2026-12-24T14:00:00+09:00']]);
+  assert.deepStrictEqual(await p.evaluate(() => S.comp['2026-12'].leaveDates), ['2026-12-24']);
+  // 終日の休みは書き換えない。「出勤した」は新しい予定を作る
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await tap(p, '[data-act=day][data-date="2026-12-28"]');
+  t = await text(p);
+  assert.ok(t.includes('カレンダーの終日の予定はそのままにして、アプリの中だけで覚えるで'));
+  await tap(p, '[data-act=swap]'); await tap(p, '[data-act=saveday]'); await p.waitForSelector('#tabs:not([hidden])');
+  assert.strictEqual((await calls(p)).filter(x => x.tool !== 'list_events').length, 0);
+  d = await db(p);
+  assert.strictEqual(d['edits-2026-12']['a1@2026-12-28'].actual.kind, 'leave'); assert.strictEqual(d['edits-2026-12']['a1@2026-12-28'].write.state, 'none');
+  await c.close();
+
+  // ---- #32 12/31 の出勤の後、開かずに 1/2 に初めて開く → 先に12月を読み直してから12月を締める ----
+  c = await ctx(); p = await first(c);
+  await p.evaluate(() => window.__calSet(cal => { cal.events.push({ id: 'late', summary: '出勤', start: { dateTime: '2026-12-31T14:00:00+09:00' }, end: { dateTime: '2026-12-31T22:00:00+09:00' } }); }));
+  await p.close();
+  p = await open(c, { now: at('2027-01-02T09:00') }); await ready(p);
+  ls = await calls(p, 'list_events');
+  const firstJan = ls.findIndex(x => x.input.startTime.startsWith('2027-01')), lastDec = ls.map(x => x.input.startTime.startsWith('2026-12')).lastIndexOf(true);
+  assert.ok(lastDec >= 0 && firstJan > lastDec, '12月を読み終えてから1月');
+  d = await db(p);
+  assert.ok(d['cal-2026-12'].events.some(e => e.id === 'late'));
+  const cl = d.progress.flags.closed['2026-12'];
+  // 12月: 済み 7+16+2 ＋ 12/15(7)＋12/17(7)＋12/24(7)＋12/31(7) ＝ 53時間。？の2件は数えない
+  assert.deepStrictEqual(cl, { t: 130, clear: false, doneMin: 53 * 60 });
+  assert.strictEqual(d.progress.shards['2026-12'], 'dim');
+  assert.strictEqual(d.progress.lastOpenedAt, '2027-01-02T09:00:00+09:00');
+  assert.strictEqual(d.progress.seen.month, '2027-01');
+  assert.ok((await text(p)).includes('2か月目'));
+  await c.close();
+
+  // ---- #16・#17 済み132時間 → Lv27・戦士。120時間に直しても Lv27・戦士のまま。6体目は残り10時間 ----
+  c = await ctx();
+  const many = []; for (let i = 1; i <= 12; i++) many.push(ev('m' + i, ME + '｜GH勤務', '2026-12-' + String(i).padStart(2, '0') + 'T08:00', '2026-12-' + String(i).padStart(2, '0') + 'T20:00'));   // 12時間−休憩1時間 ＝ 11時間 × 12日 ＝ 132時間
+  p = await open(c, { now: NOW, events: many }); await p.waitForSelector('[data-act=start]'); await tap(p, '[data-act=start]'); await ready(p);
+  t = (await text(p)).replace(/\s+/g, ' ');
+  assert.ok(t.includes('132時間 / 130時間') && t.includes('全部倒した！ おかわり ＋2時間') && t.includes('影の竜を倒した！') && t.includes('Lv27 戦士') && t.includes('次のレベルまで あと3時間'), t);
+  await openDay(p, '2026-12-12'); await tap(p, '[data-act=absent]'); await tap(p, '[data-act=saveday]'); await p.waitForSelector('#tabs:not([hidden])');
+  await openDay(p, '2026-12-11'); await p.selectOption('select[data-f=eh]', '19'); await tap(p, '[data-act=saveday]'); await p.waitForSelector('#tabs:not([hidden])');
+  await tap(p, '[data-tab=home]');
+  t = (await text(p)).replace(/\s+/g, ' ');
+  assert.ok(t.includes('120時間 / 130時間') && t.includes('のこり 10時間 / 30時間') && t.includes('Lv27 戦士'), t);
+  d = await db(p);
+  assert.strictEqual(d.progress.maxLevel, 27); assert.strictEqual(d.progress.seen.level, 25); assert.strictEqual(d.progress.seen.monthDoneH, 120);
+  // ---- #18 目標を120に変える → ボスのHP 9.5・14・18.5・23・27.5・27.5 ----
+  await tap(p, '[data-act=gear]'); await p.selectOption('select[data-act=target]', '120'); await tap(p, '[data-act=gearboss]');
+  assert.ok((await text(p)).includes('今月のHP: 9時間30分・14時間・18時間30分・23時間・27時間30分・27時間30分'));
+  assert.strictEqual((await db(p)).settings.targetHours, 120);
+  await c.close();
+
+  // ---- #30 360px 幅: ホームの1画面目にバー・数字・今のボスが収まる。文字16px以上、ボタン44px以上 ----
+  for (const [w, h] of [[360, 640], [412, 915]]) {
+    c = await ctx(w, h); p = await first(c);
+    const m = await p.evaluate(() => {
+      const main = document.getElementById('main').getBoundingClientRect(), tabs = document.getElementById('tabs').getBoundingClientRect();
+      const bottom = id => document.getElementById(id).getBoundingClientRect().bottom;
+      const small = [], low = [];
+      document.querySelectorAll('#app *').forEach(el => {
+        if (!el.offsetParent) return;
+        const own = Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent.trim());
+        if (own && parseFloat(getComputedStyle(el).fontSize) < 16) small.push(el.outerHTML.slice(0, 80));
+        if ((el.tagName === 'BUTTON' || el.tagName === 'SELECT') && el.getBoundingClientRect().height < 44) low.push(el.outerHTML.slice(0, 80));
+      });
+      return { adv: bottom('adv'), boss: bottom('boss'), pair: bottom('pair'), limit: Math.min(main.bottom, tabs.top), small, low, over: document.documentElement.scrollWidth > innerWidth };
+    });
+    assert.ok(m.adv <= m.limit && m.boss <= m.limit, w + 'px: バー・数字・今のボスが1画面目に入る ' + JSON.stringify(m));
+    if (w === 360) console.log('  360px: 今月の冒険の下', Math.round(m.adv), '今のボスの下', Math.round(m.boss), '2つの枠の下', Math.round(m.pair), '見える所の下', Math.round(m.limit));
+    assert.ok(m.pair <= m.limit, w + 'px: 夜のクエストの帯まで1画面目に入る');
+    assert.deepStrictEqual(m.small, []); assert.deepStrictEqual(m.low, []); assert.strictEqual(m.over, false);
+    for (const tab of ['quests']) { await tap(p, '[data-tab=' + tab + ']'); assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
+    await tap(p, '[data-act=day][data-date="2026-12-15"]');
+    const m2 = await p.evaluate(() => { const low = []; document.querySelectorAll('#app button, #app select').forEach(el => { if (el.offsetParent && el.getBoundingClientRect().height < 44) low.push(el.outerHTML.slice(0, 60)); }); return { low, over: document.documentElement.scrollWidth > innerWidth }; });
+    assert.deepStrictEqual(m2, { low: [], over: false });
+    await c.close();
+  }
+
+  assert.deepStrictEqual(errors, []);
+  await browser.close(); server.close();
+  console.log('app e2e ok');
+})().catch(e => { console.error(e); process.exit(1); });

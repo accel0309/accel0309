@@ -321,6 +321,60 @@
     return segs.map(function (s) { return { from: s[0], to: s[1], days: s[1] - s[0] + 1 }; });
   };
 
+  /* ---------- E-2 カレンダーに書く中身 ---------- */
+  L.workTitle = function (kind, me) { return kind === 'ext' ? me + '｜外部訪問' : kind === 'night' ? '夜勤' : '出勤'; };
+  L.WORK_COLOR = { gh: '10', night: '10', ext: '2' };
+  L.REST_COLOR = '8';
+  /* ed: アプリの記録の1件、ev: カレンダーの今の予定（これから作る時は null）。
+     戻り値 { title, colorId, s, e }（カレンダーをこうしたい）。書かない時は null（終日の予定など） */
+  L.wantFor = function (ed, ev, me) {
+    var o = ed.original || {}, a = ed.actual || {};
+    if (o.allDay) return null;
+    var os = wallOf(o.start), oe = wallOf(o.end);
+    if (ed.restore) return { title: o.title, colorId: o.colorId || null, s: os, e: oe };            // 予定に戻す
+    if (ed.source === 'added' && !ev) return { title: L.workTitle(a.kind, me), colorId: L.WORK_COLOR[a.kind] || '10', s: wallOf(a.start), e: wallOf(a.end) };
+    if (L.isRest(a.kind)) return { title: a.kind === 'off' ? '休み' : '有休', colorId: L.REST_COLOR, s: os, e: oe };   // 時刻は元の予定のまま
+    if (!L.isWork(a.kind)) return null;
+    var ok = L.classify(o.title, me), s = wallOf(a.start) || os, e = wallOf(a.end) || oe;
+    if (ok === 'unknown' || ok === a.kind) return { title: o.title, colorId: o.colorId || null, s: s, e: e };   // 時刻だけ。タイトル・色はそのまま
+    return { title: L.workTitle(a.kind, me), colorId: L.WORK_COLOR[a.kind], s: s, e: e };                       // 休み → 勤務
+  };
+  L.sameAsCal = function (want, ev) {
+    return want.title === ev.title && L.wallToIso(want.s) === ev.start && L.wallToIso(want.e) === ev.end && (want.colorId || null) === (ev.colorId || null);
+  };
+
+  /* ---------- C-6 読み直した予定と、アプリの記録を結び付ける ----------
+     ・消えた予定は、同じ日・同じ種類で、始まりが元の時刻に一番近い予定に結び付け直す
+     ・カレンダー側が、アプリが最後に書いた中身と違っていたら mismatch（「カレンダーと違うで」）
+     edits を書き換えたら true */
+  L.reconcile = function (ym, events, edits, me) {
+    var byId = {}, changed = false;
+    events.forEach(function (ev) { byId[ev.id] = ev; });
+    Object.keys(edits).forEach(function (k) {
+      var ed = edits[k], st = (ed.write && ed.write.state) || 'none', ev = byId[k];
+      if (k.indexOf('@') >= 0) return;
+      if (!ev) {
+        if (ed.source === 'added' && !ed.calendarAfterWrite) return;                // まだカレンダーに作っていない
+        var base = ed.calendarAfterWrite || ed.original || {};
+        if (!base.start || base.start.length <= 10) return;
+        var want = L.classify(base.title, me), t0 = L.wallToMin(wallOf(base.start)), best = null, gap = Infinity;
+        events.forEach(function (c) {
+          if (c.allDay || edits[c.id] || c.start.slice(0, 10) !== ed.date || L.classify(c.title, me) !== want) return;
+          var g = Math.abs(L.wallToMin(wallOf(c.start)) - t0);
+          if (g < gap) { gap = g; best = c; }
+        });
+        if (!best) return;
+        delete edits[k]; edits[best.id] = ed; ev = best; changed = true;
+      }
+      if (st === 'pending' || st === 'failed') return;
+      var b = ed.calendarAfterWrite || ed.original;
+      if (!b || !b.start || b.start.length <= 10) return;
+      var mm = ev.title !== b.title || ev.start !== b.start || ev.end !== b.end;
+      if (!!ed.mismatch !== mm) { ed.mismatch = mm; changed = true; }
+    });
+    return changed;
+  };
+
   root.L = L;
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
 })(typeof window !== 'undefined' ? window : globalThis);
