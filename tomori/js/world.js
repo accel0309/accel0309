@@ -55,13 +55,13 @@
   W.compFor = function (c, lap) { return c && c.comp ? (c.comp[lap - 1] || null) : null; };
 
   /* ---------- 週と街 ---------- */
-  // 週は日曜はじまり。月の最初・最後の半端な週は、4日以上なら1つの街、3日以下はとなりの週にまとめる
+  // 週は日曜はじまり。月の最初・最後の週が2日以下なら、となりの週にまとめる（街は4つか5つ）
   W.weeks = function (ym) {
     var n = L.daysInMonth(ym), len = 7 - L.dow(ym + '-01'), segs = [], d = 1;
     while (d <= n) { var to = Math.min(n, d + len - 1); segs.push([d, to]); d = to + 1; len = 7; }
-    if (segs.length > 1 && segs[0][1] - segs[0][0] + 1 <= 3) { segs[1][0] = segs[0][0]; segs.shift(); }
+    if (segs.length > 1 && segs[0][1] - segs[0][0] + 1 <= 2) { segs[1][0] = segs[0][0]; segs.shift(); }
     var last = segs[segs.length - 1];
-    if (segs.length > 1 && last[1] - last[0] + 1 <= 3) { segs[segs.length - 2][1] = last[1]; segs.pop(); }
+    if (segs.length > 1 && last[1] - last[0] + 1 <= 2) { segs[segs.length - 2][1] = last[1]; segs.pop(); }
     return segs.map(function (s) { return { from: s[0], to: s[1], days: s[1] - s[0] + 1 }; });
   };
   // 街が4つの月は、4つめの話（T4）を王都の話といっしょに開く
@@ -69,11 +69,11 @@
   W.townNames = function (c, n) { return n >= 5 ? c.towns.slice(0, 5) : [c.towns[0], c.towns[1], c.towns[2], c.towns[4]]; };
 
   /* ---------- 道の上の地点（分） ---------- */
-  // 街: その週の終わりまでに予定どおりなら着く地点。王都は95%、城（かげの竜）は100%
+  // 街 k は道の k/W の地点（目標×k/W）。最後の街＝王都＝目標の地点（6体めのボスと同じ地点。先に街、あとにボス）
   W.trail = function (ym, targetH) {
-    var T = Math.round(targetH * 60), wk = W.weeks(ym), n = L.daysInMonth(ym), hps = L.bossHp(targetH), acc = 0;
+    var T = Math.round(targetH * 60), wk = W.weeks(ym), hps = L.bossHp(targetH), acc = 0;
     var towns = wk.map(function (w, i) {
-      return { i: i, pt: i === wk.length - 1 ? Math.round(T * 0.95) : Math.round(T * w.to / n), from: w.from, to: w.to, days: w.days };
+      return { i: i, pt: i === wk.length - 1 ? T : Math.round(T * (i + 1) / wk.length), from: w.from, to: w.to, days: w.days };
     });
     var bosses = hps.map(function (h, i) { acc += h; return { i: i, hp: Math.round(h * 60), pt: Math.round(acc * 60) }; });
     var mark = Math.round(T * 0.5);

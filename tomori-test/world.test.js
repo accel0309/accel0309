@@ -31,8 +31,12 @@ for (let y = 2026; y <= 2030; y++) for (let m = 1; m <= 12; m++) {
   const ym = y + '-' + (m < 10 ? '0' : '') + m, wk = W.weeks(ym);
   assert.ok(wk.length === 4 || wk.length === 5, ym);
   assert.strictEqual(wk.reduce((a, w) => a + w.days, 0), L.daysInMonth(ym));
-  assert.ok(wk.every(w => w.days >= 4));
+  assert.ok(wk.every(w => w.days >= 3 && w.days <= 9), ym);
 }
+// 週が2日以下ならとなりにまとめる。3日なら1つの街として残す
+assert.deepStrictEqual(W.weeks('2027-02').map(w => w.days), [6, 7, 7, 8]);
+assert.deepStrictEqual(W.weeks('2027-07').map(w => w.days), [3, 7, 7, 7, 7]);
+assert.deepStrictEqual(W.weeks('2027-10').map(w => w.days), [9, 7, 7, 8]);
 assert.deepStrictEqual(W.townKeys(4), ['T1', 'T2', 'T3', 'T5']);
 assert.strictEqual(W.townNames(W.byId.yuki, 4)[3], '王都ほたるび');
 
@@ -43,12 +47,16 @@ assert.deepStrictEqual(tr.bosses.map(b => b.pt / 60), [10, 25, 45, 70, 100, 130]
 const tr120 = W.trail('2026-12', 120);
 assert.deepStrictEqual(tr120.hps, [9.5, 14, 18.5, 23, 27.5, 27.5]);
 assert.deepStrictEqual(tr120.bosses.map(b => b.pt / 60), [9.5, 23.5, 42, 65, 92.5, 120]);
-// 街の地点: 週の終わりまでの日数の割合。王都は95%
-assert.deepStrictEqual(tr.towns.map(t => t.pt), [Math.round(7800 * 5 / 31), Math.round(7800 * 12 / 31), Math.round(7800 * 19 / 31), Math.round(7800 * 26 / 31), 7410]);
+// 街の地点: 街 k は 目標×k/W。最後の街（王都）は目標の地点
+assert.deepStrictEqual(tr.towns.map(t => t.pt / 60), [26, 52, 78, 104, 130]);
+assert.deepStrictEqual(W.trail('2027-01', 130).towns.map(t => t.pt / 60), [32.5, 65, 97.5, 130]);
+assert.deepStrictEqual(tr120.towns.map(t => t.pt / 60), [24, 48, 72, 96, 120]);
 assert.ok(tr.towns.every((t, i) => !i || t.pt > tr.towns[i - 1].pt));
 // 通りすぎた地点
 const cr = W.crossed(tr, 0, 62 * 60);
-assert.deepStrictEqual(cr.map(c => c.type + c.i), ['boss0', 'town0', 'boss1', 'boss2', 'town1']);
+assert.deepStrictEqual(cr.map(c => c.type + c.i), ['boss0', 'boss1', 'town0', 'boss2', 'town1']);
+// 同じ地点なら 街 → ボス の順（王都と6体め）
+assert.deepStrictEqual(W.crossed(tr, 7799, 7800).map(c => c.type + c.i), ['town4', 'boss5']);
 assert.strictEqual(W.crossed(tr, 62 * 60, 62 * 60).length, 0);
 assert.strictEqual(W.crossed(tr, 0, 7800).filter(c => c.type === 'boss').length, 6);
 assert.strictEqual(W.crossed(tr, 0, 7800).filter(c => c.type === 'mark').length, 1);
