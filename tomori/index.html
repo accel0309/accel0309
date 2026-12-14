@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灯竜トモリと十二の灯</title>
+<meta name="claude:search" content="ドット絵の冒険の記録帳。灯竜の子トモリと十二の国をめぐる、ひとり用のファンタジーRPG風のページ。夜空の紺色にドットの太い枠。">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <h1>灯竜トモリと十二の灯</h1>
+    <button class="btn icon" data-act="gear" aria-label="せってい（歯車）">⚙</button>
+  </header>
+  <main id="main" aria-live="polite"></main>
+</div>
+<div id="gear" role="dialog" aria-modal="true" aria-labelledby="geartitle" hidden>
+  <div class="sheet">
+    <div class="shead"><h2 id="geartitle">せってい</h2><button class="btn" id="gearclose" data-act="gearclose">とじる</button></div>
+    <div id="gearbody"></div>
+  </div>
+</div>
+<input type="file" id="pick" accept="image/*" hidden>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<script src="config.js"></script>
+<script src="js/time.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/stage0.js"></script>
+<script>STAGE0.boot();</script>
+</body>
+</html>

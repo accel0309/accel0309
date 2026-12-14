@@ -1,0 +1,58 @@
+/* 夜空の紺色に、ドットの太い枠。絵の決まり（パレット）は後の段階で入れる */
+:root {
+  --bg: #0e1430; --panel: #182048; --line: #e8ecff; --text: #f2f4ff; --dim: #aab3dc;
+  --ok: #7ee08a; --ng: #ff9a9a; --gold: #ffd866; --on: #2f7a4a; --press: #26306a;
+  --font: 'DotGothic16', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+#app { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+#top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 4px solid var(--line); }
+h1 { font-size: 18px; margin: 0; font-weight: 400; text-wrap: balance; }
+h2 { font-size: 18px; margin: 0 0 8px; font-weight: 400; color: var(--gold); }
+p { margin: 0 0 10px; }
+main { padding: 14px 12px 32px; display: flex; flex-direction: column; gap: 16px; }
+.box { background: var(--panel); padding: 14px 12px; border: 4px solid var(--line); box-shadow: 4px 4px 0 #000; min-width: 0; }
+.box.warn { border-color: var(--gold); }
+.dim { color: var(--dim); }
+.gold { color: var(--gold); }
+.todo { margin: 0; padding-left: 1.6em; }
+.todo li { margin-bottom: 6px; }
+.todo b, .box b { font-weight: 400; color: var(--gold); }
+.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; gap: 10px; align-items: flex-start; }
+.row .mark { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 2px solid var(--dim); color: var(--dim); font-size: 18px; line-height: 1; }
+.row.ok .mark { border-color: var(--ok); color: var(--ok); }
+.row.ng .mark { border-color: var(--ng); color: var(--ng); }
+.row.run .mark { border-color: var(--gold); color: var(--gold); }
+.row .rb { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.row .rb b { color: var(--text); }
+.row .msg { color: var(--dim); overflow-wrap: anywhere; }
+.row.ok .msg { color: var(--ok); }
+.row.ng .msg { color: var(--ng); }
+.proof { width: 144px; height: 60px; border: 2px solid var(--dim); image-rendering: auto; background: #fff; }
+.btn { font: inherit; color: var(--text); background: var(--press); border: 3px solid var(--line); min-height: 48px; padding: 8px 12px; cursor: pointer; box-shadow: 3px 3px 0 #000; }
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+.btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.icon { width: 48px; padding: 0; font-size: 24px; line-height: 1; flex: none; }
+.btn.wide { width: 100%; }
+.btn.on { background: var(--on); border-color: var(--ok); }
+.btn.on.no { background: #6a2a36; border-color: var(--ng); }
+.two, .yn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two > *, .yn > * { min-width: 0; }
+.q { margin: 14px 0 6px; }
+.shot { margin: 12px 0 0; }
+.shot img { display: block; max-width: 100%; max-height: 260px; border: 2px solid var(--dim); }
+.shot figcaption { color: var(--dim); font-size: 14px; }
+.foot { color: var(--dim); margin: 0; text-align: center; }
+#gear { position: fixed; inset: 0; background: rgba(4, 6, 20, .82); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+#gear[hidden] { display: none; }
+.sheet { width: 100%; max-width: 480px; background: var(--panel); border: 4px solid var(--line); border-bottom: 0; padding: 14px 12px 24px; display: flex; flex-direction: column; gap: 12px; }
+.shead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.shead h2 { margin: 0; }
+#gearbody { display: flex; flex-direction: column; gap: 12px; }
+#gearbody p { margin: 0; }
+.sw { text-align: left; }
+@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
