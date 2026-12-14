@@ -1,0 +1,273 @@
+{
+  "v": 1,
+  "world": {
+    "myth": "むかし十二の国には、それぞれ『灯』があり、灯竜（ともしびりゅう）が守っていた。灯竜たちは灯を消すまいと一人で抱えこみ、守りすぎて影に包まれ『かげの竜』になった。灯は弱まり、国ごとに困りごとが起きている。旅人（あなた）は灯竜の子と歩き、影を晴らして灯をともし直す。影の魔物も、もとは国の生きものや道具が影をかぶっただけで、影が晴れると元にもどる。",
+    "king": { "name": "影の竜王オオカゲ", "true": "灯竜の長オオトモシ", "spr": "b_king", "sw": "X=H,Y=I,Z=J" }
+  },
+  "list": [
+    {
+      "id": "yuki", "name": "雪ほたるの国", "season": "winter", "acc": "5",
+      "light": "雪ほたるの灯", "shard": "ほたる雪のかけら",
+      "ruler": { "name": "ユキノ", "role": "雪守りのおばあ", "spr": "c_elder", "sw": "P=A,Q=G,R=5,S=4,T=7" },
+      "trouble": "雪ほたるが光らなくなり、夜道が真っ暗で、となりの家にも行けない",
+      "theme": "小さな灯をわけあう",
+      "towns": ["こな雪の村", "かまくら横丁", "つらら橋の町", "ゆきんこ市場", "王都ほたるび"],
+      "mark": { "name": "千のかまくら", "spr": "s_mark2" },
+      "castle": "白夜の城",
+      "bosses": [
+        { "name": "ゆきだまころがし", "spr": "b_blob", "sw": "X=7,Y=6,Z=4" },
+        { "name": "こおり耳うさぎ", "spr": "b_beast", "sw": "X=6,Y=5,Z=i" },
+        { "name": "つららコウモリ", "spr": "b_bat", "sw": "X=5,Y=3,Z=L" },
+        { "name": "ふぶき坊主", "spr": "b_ghost", "sw": "X=7,Y=5,Z=3" },
+        { "name": "雪だるま大将", "spr": "b_golem", "sw": "X=7,Y=6,Z=g" },
+        { "name": "雪かげの竜", "spr": "b_dragon", "sw": "X=3,Y=1,Z=L" }
+      ],
+      "comp": ["hotaru", "gonta"],
+      "tile": "P=6,Q=5,R=s,S=1,T=7,U=w,V=x,W=9,X=a,Z=g",
+      "feat": [["t_pine", 0.1], ["t_drift", 0.07], ["t_rock", 0.02, "R=E,S=D,T=7"]],
+      "water": "river", "tune": "yuki"
+    },
+    {
+      "id": "kane", "name": "氷鐘の国", "season": "winter", "acc": "L",
+      "light": "氷鐘の灯", "shard": "鐘の音のかけら",
+      "ruler": { "name": "カネモリ", "role": "鐘つきの長", "spr": "c_man", "sw": "P=B,Q=F,R=3,S=2,T=d" },
+      "trouble": "氷の大鐘が凍りついて鳴らず、朝が来ても町じゅうが起きられない",
+      "theme": "はじまりの合図",
+      "towns": ["しもばしらの里", "鐘みがきの町", "氷はりの湖畔", "こだまの宿場", "王都かねなり"],
+      "mark": { "name": "逆さつららの大鐘楼", "spr": "s_mark1" },
+      "castle": "氷鐘の城",
+      "bosses": [
+        { "name": "しもふり蛾", "spr": "b_bug", "sw": "X=6,Y=5,Z=L" },
+        { "name": "こごえ甲冑", "spr": "b_knight", "sw": "X=5,Y=3,Z=L" },
+        { "name": "氷柱ヘビ", "spr": "b_snake", "sw": "X=L,Y=w,Z=7" },
+        { "name": "ねぼすけ雪男", "spr": "b_beast", "sw": "X=7,Y=E,Z=5" },
+        { "name": "割れ鐘の亡霊", "spr": "b_ghost", "sw": "X=x,Y=w,Z=d" },
+        { "name": "氷かげの竜", "spr": "b_dragon", "sw": "X=w,Y=v,Z=7" }
+      ],
+      "comp": ["rin", "touji"],
+      "tile": "P=5,Q=4,R=L,S=w,T=7,U=v,V=w,W=6,X=E,Z=d",
+      "feat": [["t_crystal", 0.08], ["t_drift", 0.05, "R=7,S=6,T=7"], ["t_pine", 0.04, "R=3,S=1,T=6"]],
+      "water": "lake", "tune": "kane"
+    },
+    {
+      "id": "hoshi", "name": "星ふる峰の国", "season": "winter", "acc": "K",
+      "light": "星の灯", "shard": "流れ星のかけら",
+      "ruler": { "name": "ホクト", "role": "星読みの賢者", "spr": "c_elder", "sw": "P=A,Q=7,R=l,S=I,T=K" },
+      "trouble": "星が峰に降りてこなくなり、願いごとを空に届けられない",
+      "theme": "遠くを見上げる",
+      "towns": ["ふもとの星宿", "天の川だんだん", "流れ星の停車場", "望遠鏡の町", "王都ほしみね"],
+      "mark": { "name": "星くずの段々畑", "spr": "s_mark2" },
+      "castle": "天頂の城",
+      "bosses": [
+        { "name": "星くいカラス", "spr": "b_bird", "sw": "X=F,Y=0,Z=K" },
+        { "name": "岩ころゴーレム", "spr": "b_golem", "sw": "X=D,Y=F,Z=K" },
+        { "name": "夜霧のオオカミ", "spr": "b_beast", "sw": "X=3,Y=2,Z=5" },
+        { "name": "迷い星のランタン", "spr": "b_wisp", "sw": "X=K,Y=e,Z=7" },
+        { "name": "隕石ガニ", "spr": "b_crab", "sw": "X=C,Y=b,Z=e" },
+        { "name": "星かげの竜", "spr": "b_dragon", "sw": "X=2,Y=0,Z=K" }
+      ],
+      "comp": ["kirara", "yozora"],
+      "tile": "P=2,Q=1,R=D,S=F,T=G,U=3,V=4,W=E,X=D,Z=d",
+      "feat": [["t_mount", 0.1], ["t_star", 0.05, "R=K,S=d,T=7"], ["t_rock", 0.05]],
+      "water": "none", "tune": "hoshi"
+    },
+    {
+      "id": "hana", "name": "花風の国", "season": "spring", "acc": "i",
+      "light": "花あかりの灯", "shard": "花びらのかけら",
+      "ruler": { "name": "サクヤ", "role": "花守りの姫", "spr": "c_woman", "sw": "P=A,Q=k,R=j,S=i,T=d" },
+      "trouble": "風がやんで花びらが舞わず、種が旅に出られない",
+      "theme": "送り出す",
+      "towns": ["つぼみの村", "花かご市場", "風車の丘", "蜜あつめの町", "王都はなかぜ"],
+      "mark": { "name": "千年桜の並木", "spr": "s_mark0" },
+      "castle": "花冠の城",
+      "bosses": [
+        { "name": "はなくいイモムシ", "spr": "b_snake", "sw": "X=q,Y=p,Z=i" },
+        { "name": "花粉だんご", "spr": "b_blob", "sw": "X=d,Y=e,Z=i" },
+        { "name": "とげとげバラ騎士", "spr": "b_knight", "sw": "X=g,Y=h,Z=p" },
+        { "name": "風どろぼうのトンビ", "spr": "b_bird", "sw": "X=C,Y=b,Z=8" },
+        { "name": "ねむり蜂の女王", "spr": "b_bug", "sw": "X=d,Y=c,Z=7" },
+        { "name": "花かげの竜", "spr": "b_dragon", "sw": "X=k,Y=l,Z=j" }
+      ],
+      "comp": ["fuuta", "koharu"],
+      "tile": "P=q,Q=p,R=i,S=k,T=j,U=w,V=x,W=y,X=z,Z=k",
+      "feat": [["t_tree", 0.07], ["t_flower", 0.1], ["t_bush", 0.03, "R=p,S=o,T=r"]],
+      "water": "river", "tune": "hana"
+    },
+    {
+      "id": "mori", "name": "芽吹きの森の国", "season": "spring", "acc": "q",
+      "light": "若葉の灯", "shard": "若葉のかけら",
+      "ruler": { "name": "オオクス", "role": "森の長老", "spr": "c_spirit", "sw": "P=N,Q=p,R=M,S=b,T=q" },
+      "trouble": "森じゅうの芽が眠ったまま、春になっても起きてこない",
+      "theme": "ゆっくり育つ",
+      "towns": ["どんぐりの集落", "きのこ傘の町", "木の上の宿", "せせらぎの里", "王都めぶき"],
+      "mark": { "name": "大クスノキのうろ", "spr": "s_mark0" },
+      "castle": "根っこの城",
+      "bosses": [
+        { "name": "ねぼけキノコ", "spr": "b_plant", "sw": "X=g,Y=h,Z=8" },
+        { "name": "つるまきヘビ", "spr": "b_snake", "sw": "X=p,Y=o,Z=d" },
+        { "name": "落ち葉のオオカミ", "spr": "b_beast", "sw": "X=a,Y=b,Z=e" },
+        { "name": "きりかぶゴーレム", "spr": "b_golem", "sw": "X=M,Y=b,Z=q" },
+        { "name": "霧のフクロウ", "spr": "b_bird", "sw": "X=E,Y=D,Z=d" },
+        { "name": "森かげの竜", "spr": "b_dragon", "sw": "X=o,Y=s,Z=q" }
+      ],
+      "comp": ["poruchi", "kashiwa"],
+      "tile": "P=p,Q=o,R=o,S=s,T=q,U=w,V=x,W=z,X=M,Z=e",
+      "feat": [["t_tree", 0.16], ["t_mush", 0.04, "R=g,S=h,T=8"], ["t_stump", 0.03, "R=M,S=b,T=z"]],
+      "water": "river", "tune": "mori"
+    },
+    {
+      "id": "kasumi", "name": "霞の棚田の国", "season": "spring", "acc": "u",
+      "light": "水鏡の灯", "shard": "水鏡のかけら",
+      "ruler": { "name": "ミナモ", "role": "棚田の庄屋", "spr": "c_man", "sw": "P=B,Q=c,R=t,S=s,T=8" },
+      "trouble": "霞が濃すぎて、棚田の水に空が映らない",
+      "theme": "段をひとつずつ",
+      "towns": ["あぜ道の村", "水車小屋の町", "霞ヶ茶屋", "石垣の里", "王都みずかがみ"],
+      "mark": { "name": "千枚田の鏡", "spr": "s_mark3" },
+      "castle": "霞の城",
+      "bosses": [
+        { "name": "どろんこガエル", "spr": "b_blob", "sw": "X=N,Y=o,Z=d" },
+        { "name": "かすみ鳥", "spr": "b_bird", "sw": "X=6,Y=E,Z=u" },
+        { "name": "田んぼガニ", "spr": "b_crab", "sw": "X=f,Y=g,Z=8" },
+        { "name": "かかし武者", "spr": "b_knight", "sw": "X=z,Y=a,Z=g" },
+        { "name": "霞の坊", "spr": "b_ghost", "sw": "X=G,Y=E,Z=t" },
+        { "name": "霞かげの竜", "spr": "b_dragon", "sw": "X=t,Y=s,Z=6" }
+      ],
+      "comp": ["sui", "yomogi"],
+      "tile": "P=r,Q=q,R=t,S=s,T=u,U=x,V=6,W=9,X=a,Z=3",
+      "feat": [["t_reed", 0.12], ["t_bamboo", 0.05, "R=p,S=o,T=q"], ["t_rock", 0.02, "R=E,S=D,T=G"]],
+      "water": "ponds", "tune": "kasumi"
+    },
+    {
+      "id": "nagisa", "name": "渚のさんごの国", "season": "summer", "acc": "u",
+      "light": "さんごの灯", "shard": "さんごのかけら",
+      "ruler": { "name": "ミオ", "role": "渚の女王", "spr": "c_woman", "sw": "P=B,Q=1,R=u,S=t,T=i" },
+      "trouble": "さんごの色が抜けて、海の道しるべが見えなくなった",
+      "theme": "寄せては返す（休むのも波のうち）",
+      "towns": ["貝がらの浜村", "桟橋の市場", "しおだまりの町", "灯台の岬", "王都さんごなみ"],
+      "mark": { "name": "七色さんごの回廊", "spr": "s_mark3" },
+      "castle": "潮の城",
+      "bosses": [
+        { "name": "砂ふきヤドカリ", "spr": "b_crab", "sw": "X=i,Y=k,Z=8" },
+        { "name": "波のりクラゲ", "spr": "b_ghost", "sw": "X=n,Y=m,Z=L" },
+        { "name": "沖のウミヘビ", "spr": "b_snake", "sw": "X=t,Y=s,Z=d" },
+        { "name": "嵐よびカモメ", "spr": "b_bird", "sw": "X=7,Y=E,Z=e" },
+        { "name": "よろい大ガニ", "spr": "b_crab", "sw": "X=g,Y=h,Z=d" },
+        { "name": "潮かげの竜", "spr": "b_dragon", "sw": "X=t,Y=v,Z=i" }
+      ],
+      "comp": ["tomoshi", "nami"],
+      "tile": "P=8,Q=y,R=i,S=k,T=j,U=t,V=u,W=9,X=a,Z=4",
+      "feat": [["t_palm", 0.06, "R=p,S=o,T=q"], ["t_coral", 0.06], ["t_rock", 0.02, "R=E,S=D,T=G"]],
+      "water": "sea", "tune": "nagisa"
+    },
+    {
+      "id": "suna", "name": "ひでりの砂の国", "season": "summer", "acc": "e",
+      "light": "泉の灯", "shard": "泉のしずくのかけら",
+      "ruler": { "name": "サハル", "role": "隊商の頭", "spr": "c_big", "sw": "P=C,Q=c,R=8,S=9,T=g" },
+      "trouble": "オアシスの泉が砂にうもれ、隊商が先へ進めない",
+      "theme": "一歩ずつ、水をわけあう",
+      "towns": ["砂よけの宿", "ナツメヤシの市", "風紋の町", "月の井戸", "王都いずみ"],
+      "mark": { "name": "歌う砂丘", "spr": "s_mark2" },
+      "castle": "蜃気楼の城",
+      "bosses": [
+        { "name": "砂もぐりサソリ", "spr": "b_crab", "sw": "X=a,Y=b,Z=g" },
+        { "name": "砂あらしの精", "spr": "b_wisp", "sw": "X=y,Y=z,Z=8" },
+        { "name": "日でりトカゲ", "spr": "b_snake", "sw": "X=e,Y=f,Z=d" },
+        { "name": "岩石の番兵", "spr": "b_golem", "sw": "X=z,Y=a,Z=u" },
+        { "name": "蜃気楼の騎士", "spr": "b_knight", "sw": "X=x,Y=w,Z=d" },
+        { "name": "砂かげの竜", "spr": "b_dragon", "sw": "X=a,Y=c,Z=e" }
+      ],
+      "comp": ["karamu", "mizuki"],
+      "tile": "P=z,Q=a,R=p,S=o,T=q,U=w,V=x,W=y,X=9,Z=g",
+      "feat": [["t_dune", 0.1, "R=y,S=a,T=8"], ["t_cactus", 0.04], ["t_rock", 0.03, "R=a,S=b,T=y"]],
+      "water": "oasis", "tune": "suna"
+    },
+    {
+      "id": "ame", "name": "雨音の密林の国", "season": "summer", "acc": "t",
+      "light": "雨つぶの灯", "shard": "雨つぶのかけら",
+      "ruler": { "name": "シズク", "role": "雨乞いの巫女", "spr": "c_girl", "sw": "P=B,Q=0,R=t,S=s,T=d" },
+      "trouble": "雨がやまず、祭りの太鼓が雨音に消えてしまう",
+      "theme": "音を重ねる（雨もめぐみ）",
+      "towns": ["高床の村", "大葉っぱの市", "つり橋の町", "滝うらの里", "王都あまおと"],
+      "mark": { "name": "千本の滝", "spr": "s_mark3" },
+      "castle": "雨雲の城",
+      "bosses": [
+        { "name": "ぬかるみナメクジ", "spr": "b_blob", "sw": "X=M,Y=b,Z=q" },
+        { "name": "雨どいコウモリ", "spr": "b_bat", "sw": "X=s,Y=1,Z=u" },
+        { "name": "密林の大ヘビ", "spr": "b_snake", "sw": "X=o,Y=s,Z=e" },
+        { "name": "仮面のサル", "spr": "b_beast", "sw": "X=b,Y=c,Z=g" },
+        { "name": "雷太鼓のゴーレム", "spr": "b_golem", "sw": "X=F,Y=0,Z=d" },
+        { "name": "雨かげの竜", "spr": "b_dragon", "sw": "X=s,Y=1,Z=u" }
+      ],
+      "comp": ["don", "amane"],
+      "tile": "P=o,Q=s,R=p,S=N,T=q,U=v,V=w,W=M,X=b,Z=d",
+      "feat": [["t_palm", 0.1], ["t_bush", 0.1], ["t_bamboo", 0.05]],
+      "water": "rivers", "tune": "ame"
+    },
+    {
+      "id": "minori", "name": "実りの黄金の国", "season": "autumn", "acc": "d",
+      "light": "稲穂の灯", "shard": "稲穂のかけら",
+      "ruler": { "name": "ホナミ", "role": "収穫祭の長", "spr": "c_woman", "sw": "P=B,Q=b,R=e,S=f,T=8" },
+      "trouble": "実りが重すぎて運びきれず、収穫祭を始められない",
+      "theme": "分かち合う（手伝ってもらう）",
+      "towns": ["かかしの村", "粉ひきの町", "果樹の丘", "荷車の宿場", "王都こがね"],
+      "mark": { "name": "黄金の大風車", "spr": "s_mark1" },
+      "castle": "実りの城",
+      "bosses": [
+        { "name": "つまみ食いネズミ", "spr": "b_beast", "sw": "X=E,Y=D,Z=i" },
+        { "name": "かぼちゃ頭", "spr": "b_plant", "sw": "X=e,Y=f,Z=p" },
+        { "name": "イナゴの群れ", "spr": "b_bug", "sw": "X=q,Y=N,Z=d" },
+        { "name": "わら人形の兵", "spr": "b_knight", "sw": "X=y,Y=z,Z=g" },
+        { "name": "大イノシシ", "spr": "b_beast", "sw": "X=M,Y=c,Z=8" },
+        { "name": "実りかげの竜", "spr": "b_dragon", "sw": "X=f,Y=h,Z=d" }
+      ],
+      "comp": ["komugi", "daichi"],
+      "tile": "P=y,Q=z,R=e,S=f,T=d,U=w,V=x,W=M,X=b,Z=g",
+      "feat": [["t_wheat", 0.18, "R=d,S=z,T=K"], ["t_tree", 0.04], ["t_fence", 0.02, "R=M,S=b,T=z"]],
+      "water": "river", "tune": "minori"
+    },
+    {
+      "id": "momiji", "name": "紅葉の古都の国", "season": "autumn", "acc": "f",
+      "light": "紅葉の灯", "shard": "紅葉のかけら",
+      "ruler": { "name": "アカネ", "role": "古都の文守", "spr": "c_woman", "sw": "P=A,Q=0,R=g,S=h,T=d" },
+      "trouble": "落ち葉が道をうめて、古い手紙の届け先がわからない",
+      "theme": "受けつぐ、ふりかえる",
+      "towns": ["落ち葉の辻", "石だたみの町", "朱の橋", "筆屋横丁", "王都もみじ"],
+      "mark": { "name": "灯ろう坂", "spr": "s_mark1" },
+      "castle": "朱ぬりの城",
+      "bosses": [
+        { "name": "落ち葉かくれタヌキ", "spr": "b_beast", "sw": "X=a,Y=c,Z=e" },
+        { "name": "ちょうちんお化け", "spr": "b_wisp", "sw": "X=g,Y=h,Z=d" },
+        { "name": "古びた鎧", "spr": "b_knight", "sw": "X=D,Y=F,Z=g" },
+        { "name": "巻物ヘビ", "spr": "b_snake", "sw": "X=8,Y=9,Z=g" },
+        { "name": "夕暮れガラス", "spr": "b_bird", "sw": "X=l,Y=I,Z=e" },
+        { "name": "紅かげの竜", "spr": "b_dragon", "sw": "X=g,Y=h,Z=e" }
+      ],
+      "comp": ["fumi", "tougo"],
+      "tile": "P=9,Q=a,R=g,S=h,T=e,U=w,V=x,W=E,X=D,Z=g",
+      "feat": [["t_tree", 0.12], ["t_leaf", 0.08, "R=e,S=g,T=d"], ["t_lamp", 0.02, "R=g,S=F,T=d"]],
+      "water": "river", "tune": "momiji"
+    },
+    {
+      "id": "ryu", "name": "竜灯の国", "season": "final", "acc": "e",
+      "light": "竜灯", "shard": "竜灯のかけら",
+      "ruler": { "name": "ヒノワ", "role": "灯守りの巫", "spr": "c_girl", "sw": "P=A,Q=7,R=g,S=h,T=d" },
+      "trouble": "国じゅうの竜灯が消え、灯竜たちが影になりかけている",
+      "theme": "守りすぎた灯をわけあう、帰ってくる",
+      "towns": ["竜の門前町", "うろこ石の里", "火吹き谷", "雲の上の宿", "王都りゅうとう"],
+      "mark": { "name": "灯竜のゆりかご", "spr": "s_mark3" },
+      "castle": "竜灯の城",
+      "bosses": [
+        { "name": "かげ火の番犬", "spr": "b_beast", "sw": "X=H,Y=I,Z=e" },
+        { "name": "岩うろこの守り", "spr": "b_golem", "sw": "X=F,Y=0,Z=e" },
+        { "name": "雲のぬし", "spr": "b_ghost", "sw": "X=E,Y=D,Z=J" },
+        { "name": "かげの近衛", "spr": "b_knight", "sw": "X=H,Y=I,Z=d" },
+        { "name": "双頭のかげヘビ", "spr": "b_snake", "sw": "X=l,Y=I,Z=J" },
+        { "name": "竜灯かげの竜", "spr": "b_dragon", "sw": "X=H,Y=0,Z=e" }
+      ],
+      "comp": ["hinata", "kanata"],
+      "tile": "P=H,Q=I,R=F,S=0,T=D,U=f,V=e,W=D,X=F,Z=e",
+      "feat": [["t_mount", 0.08], ["t_rock", 0.06], ["t_lamp", 0.03, "R=F,S=0,T=d"], ["t_crystal", 0.03, "R=e,S=f,T=K"]],
+      "water": "river", "tune": "ryu"
+    }
+  ]
+}
