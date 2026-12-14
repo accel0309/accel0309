@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>勤務クエスト手帳</title>
+<meta name="claude:search" content="勤務時間をファンタジーRPG風のドット絵で見せる、ひとり用の記録アプリ。カレンダーの予定から今月働いた時間を数え、目標までの残りをバー・月末ボス戦・レベル・一年の地図で出す。給料明細の写真を宝箱として読み取り、月ごとに確かめられる。夜空の紺色にドットの枠のデザイン。勤怠トラッカー、シフト記録、ゲーミフィケーション。">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <h1 id="ttl">ぼうけんの書</h1>
+    <span id="clock"></span>
+    <button type="button" id="gear" data-act="settings" aria-label="設定をひらく"></button>
+  </header>
+  <div id="banner" aria-live="polite"></div>
+  <main id="main" tabindex="-1"></main>
+  <nav id="tabs" aria-label="画面の切り替え">
+    <button type="button" data-act="tab" data-tab="home" id="tab-home"></button>
+    <button type="button" data-act="tab" data-tab="quest" id="tab-quest"></button>
+    <button type="button" data-act="tab" data-tab="chest" id="tab-chest"></button>
+    <button type="button" data-act="tab" data-tab="map" id="tab-map"></button>
+  </nav>
+</div>
+<div id="modal" hidden></div>
+<div id="scene" hidden></div>
+<input type="file" id="pick" accept="image/*" multiple hidden>
+<script src="config.js"></script>
+<script src="logic.js"></script>
+<script src="sprites.js"></script>
+<script src="audio.js"></script>
+<script src="app-core.js"></script>
+<script src="app-ui.js"></script>
+<script src="app-pay.js"></script>
+<script src="app-scene.js"></script>
+<script>A.boot();</script>
+</body>
+</html>
