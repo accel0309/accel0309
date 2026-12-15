@@ -18,8 +18,8 @@ module.exports = async (p, snap) => {
   await p.evaluate(() => { document.getElementById('main').scrollTop = 520; }); await snap('13confirm-mid');
   await p.evaluate(() => { document.getElementById('main').scrollTop = 9999; }); await snap('14confirm-low');
   await p.fill('input[data-pg=deduct][data-pi="5"][data-pk=amount]', '8000');
-  await p.click('[data-act=psave]'); await p.waitForSelector('#fx:not([hidden])'); await snap('15open');
-  await p.click('[data-act=fxnext]'); await p.waitForFunction(() => S.calState.state !== 'loading'); await p.check('input[data-act=pconf]'); await snap('16slip');
+  await p.click('[data-act=psave]'); await p.waitForSelector('#show:not([hidden])'); await p.evaluate(() => A.fxFinish()); await snap('15open');
+  await p.click('[data-act=shownext]'); await p.waitForFunction(() => S.calState.state !== 'loading'); await p.check('input[data-act=pconf]'); await snap('16slip');
   await p.evaluate(() => { document.getElementById('main').scrollTop = 9999; }); await snap('17slip-low');
   await p.click('[data-act=back]'); await p.waitForSelector('.chests'); await snap('18chest');
   await p.click('[data-tab=home]'); await p.evaluate(() => { document.getElementById('main').scrollTop = 9999; }); await snap('19home-gold');

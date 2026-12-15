@@ -96,6 +96,12 @@
     if (!s) { pr.seen = now; return; }
     if (window.__nofx) { now.mapPosH = now.monthDoneH; pr.seen = now; return; }       // テスト用: 演出なし
     if (S.quiet) { syncTo(s, now); return; }                                          // 設定を変えた時: 演出なし
+    var okShape = typeof s.month === 'string' && /^\d{4}-\d{2}$/.test(s.month) && s.month <= now.month &&
+      ['monthDoneH', 'totalDoneH', 'level', 'nightH', 'goldH'].every(function (k) { return typeof s[k] === 'number' && isFinite(s[k]); }) &&
+      ['episodes', 'companions', 'potionDays', 'titles'].every(function (k) { return Array.isArray(s[k]); });
+    if (!okShape) { now.mapPosH = Math.min(typeof s.mapPosH === 'number' && s.month === now.month ? s.mapPosH : 0, now.monthDoneH); pr.seen = now; return; }   // 前の版の形・こわれた形: 演出なしで今に合わせる
+    if (typeof s.goldYen !== 'number') s.goldYen = 0;
+    if (typeof s.petStage !== 'number') s.petStage = now.petStage;
     var M = monthInfo(s.month);
     if (M.doneH < s.monthDoneH) s.monthDoneH = M.doneH;
     if (M.nightH < s.nightH) s.nightH = M.nightH;

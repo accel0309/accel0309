@@ -255,6 +255,18 @@ const SLIP = { payMonth: '2026-11', payDate: '2026-11-30', cutoff: '2026-10-31',
   assert.strictEqual(await p.evaluate(() => !!S.walk || !!document.querySelector('#towncard')), false, '同じ街は二度出ない');
   await p.close(); await c.close();
 
+  /* ============ 前の版で保存した形（seen に足りない項目がある）でも、演出なしでそのまま開ける ============ */
+  c = await ctx(); p = await open(c, '2026-12-17T09:00', EV(), true); await p.waitForTimeout(300);
+  const oldDb = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mockdb')); d.progress.seen = { month: d.progress.seen.month, monthDoneH: 40, totalDoneH: 40, level: 9, job: 'minarai', bossHp: {}, petStage: 0, mapPosH: 10 }; return JSON.stringify(d); });
+  await p.close();
+  p = await c.newPage(); await p.addInitScript(d => { localStorage.setItem('mockdb', d); }, oldDb); await p.goto(server.url); await p.close();
+  p = await open(c, '2026-12-24T09:00'); await p.waitForTimeout(1500);
+  const got = (await ids(p)) || [];                                                       // 数字の演出は出さない。この回に取れた称号だけは出てよい
+  assert.ok(got.every(x => ['welcome', 'title', 'summary'].includes(x)), '数字の演出が出た: ' + got);
+  s1 = await seen(p);
+  assert.strictEqual(s1.monthDoneH, 128); assert.strictEqual(s1.mapPosH, 10); assert.ok(Array.isArray(s1.titles) && Array.isArray(s1.episodes) && Array.isArray(s1.potionDays));
+  await p.close(); await c.close();
+
   await browser.close(); server.close();
   assert.deepStrictEqual(errors, []);
   console.log('fx e2e ok');
