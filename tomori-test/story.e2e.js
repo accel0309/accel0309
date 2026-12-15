@@ -107,7 +107,7 @@ function work(ym, hours) {
   p = await open(c, '2026-12-24T09:00');
   assert.strictEqual(await p.evaluate(() => S.comp['2026-12'].doneMin), 130 * 60);
   pg = await pages(p);
-  let iE = idx(pg, /を たおした！/), iJ = idx(pg, /が 仲間になった！/), iL = pg.findIndex(x => x.btn === '次の国へ');
+  let iE = idx(pg, /を たおした！/), iJ = idx(pg, /が\s*仲間になった！/), iL = pg.findIndex(x => x.btn === '次の国へ');
   assert.ok(iE >= 0 && iJ > iE && iL > iJ, 'E → 仲間 → 手紙 の順: ' + pg.map(x => x.text.slice(0, 14).replace(/\n/g, ' ') + '[' + x.btn + ']').join(' | '));
   assert.ok(/灯のかけら を とりもどした/.test(pg[iE].text) && /クリア！/.test(pg[iE].text));
   assert.ok(pg.every(x => !/[{}]/.test(x.text)), '記号が残っていない');
@@ -155,7 +155,7 @@ function work(ym, hours) {
   assert.strictEqual(jan.state, 'joined', '1月の仲間も加わる');
   assert.strictEqual(pr.shards['2026-12'], 'lit', '12月のかけらが光る');
   assert.strictEqual(pr.shards['2027-01'], 'lit');
-  assert.ok(idx(pg, /が おいついた！/) >= 0, '合流を見せる: ' + pg.map(x => x.text.slice(0, 14).replace(/\n/g, ' ')).join(' | '));
+  assert.ok(idx(pg, /が\s*おいついた！/) >= 0, '合流を見せる: ' + pg.map(x => x.text.slice(0, 14).replace(/\n/g, ' ')).join(' | '));
   assert.ok(pr.story['2026-12'].length > closedEps, '開かなかった話が開く');
   ['B6'].forEach(id => assert.ok(pr.story['2026-12'].includes(id), id + ' が思い出で開く'));
   assert.ok(((pr.flags.memory || {})['2026-12'] || []).includes('B6'));
@@ -176,7 +176,7 @@ function work(ym, hours) {
   p = await open(c, '2027-01-27T09:00');
   pg = await pages(p); pr = await prog(p);
   assert.deepStrictEqual(pr.party.map(x => x.state), ['joined', 'joined'], 'クリアで2人とも加わる');
-  assert.ok(idx(pg, /が 仲間になった！/) >= 0 && idx(pg, /が おいついた！/) > idx(pg, /が 仲間になった！/), 'その月の仲間 → 待っていた仲間');
+  assert.ok(idx(pg, /が\s*仲間になった！/) >= 0 && idx(pg, /が\s*おいついた！/) > idx(pg, /が\s*仲間になった！/), 'その月の仲間 → 待っていた仲間');
   assert.strictEqual(pr.shards['2026-12'], 'lit');
   await p.close(); await c.close();
 

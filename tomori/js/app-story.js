@@ -363,7 +363,7 @@
   function sprBox(html) { return '<div class="palbox">' + html + '</div>'; }
 
   function departPage(e) {
-    var n = A.numbers(), ym = n.ym, hero = A.heroSpr ? A.heroSpr(n.job) : null, egg = A.petSpr ? A.petSpr(n.pet, n.xpMin) : null;
+    var n = A.numbers(), ym = n.ym, hero = A.heroSpr ? A.heroSpr(n.job) : null, egg = A.petSpr ? A.petSpr(0, 0) : null;      // 拾った時はたまご（今の姿はホームで見える）
     var h = h2('旅立ち') + para('竜の国で、古い竜が弱っている夢を見た…');
     h += sprBox((hero ? PX.tag(hero, { k: 2, anim: 'idle' }) : '') + (egg ? PX.tag(egg, { k: 2, anim: 'idle' }) : ''));
     h += para('光るたまごを ひろった！') + para(L.PETS[0].form + '『' + L.PETS[0].name + '』', 'c-gold');
@@ -409,7 +409,7 @@
   function joinPage(e) {
     var c = D.pby[e.id];
     if (!c) return null;
-    var h = sprBox(A.palTag(e.id, { k: 2, anim: 'joy' })) + h2(esc(SY.strip(c.title)) + 'の ' + esc(c.name) + ' が 仲間になった！') + bubble(sayFill(c.join || ''));
+    var h = sprBox(A.palTag(e.id, { k: 2, anim: 'joy' })) + h2(esc(SY.strip(c.title)) + 'の ' + esc(c.name) + ' が<br>仲間になった！') + bubble(sayFill(c.join || ''));
     if (joined().length > 3) h += para('冒険者カードに入った', 'sub');
     return { html: h };
   }
@@ -421,7 +421,7 @@
   function rejoinPage(e) {
     var c = D.pby[e.id], w = S.world[e.ym], ep = A.episode('x', 'okawari:' + e.id);
     if (!c) return null;
-    var h = (ep ? paper(ep.title, ep.paras) : '') + sprBox(A.palTag(e.id, { k: 2, anim: 'joy' })) + h2('手紙をくれた ' + esc(c.name) + ' が おいついた！') + bubble(sayFill(c.rejoin || ''));
+    var h = (ep ? paper(ep.title, ep.paras) : '') + sprBox(A.palTag(e.id, { k: 2, anim: 'joy' })) + h2('手紙をくれた ' + esc(c.name) + ' が<br>おいついた！') + bubble(sayFill(c.rejoin || ''));
     if (w) h += para(esc(w.name) + 'の灯のかけらが光った', 'c-gold');
     if (e.mem && e.mem.length) h += para('あの国の思い出が ' + e.mem.length + '話 ひらいた', 'sub');
     return { html: h, read: [['x', 'okawari:' + e.id]] };
