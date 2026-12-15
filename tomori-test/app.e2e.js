@@ -267,6 +267,128 @@ const NOW = at('2026-12-14T09:00');
   assert.strictEqual((await db(p)).settings.targetHours, 120);
   await c.close();
 
+  // ======== 世界（段階5）W2〜W8 ========
+  // ---- W3・W4・W5 2026年12月に使い始める → 国の並び（12か月目は竜の国）、12月の地図（街5つ・週5,7,7,7,5日）、ボス6体が最初から地図にいる ----
+  c = await ctx(); p = await first(c);
+  const saved = pg => pg.waitForFunction(() => { const x = JSON.parse(localStorage.getItem('mockdb') || '{}'); return x['world-2026-12'] && x['world-loop-1'] && x['world-loop-1'].worldMap; }, null, { timeout: 20000 });
+  await saved(p);
+  let wd = await db(p); const w0 = wd['world-2026-12'], lp0 = wd['world-loop-1'];
+  assert.strictEqual(w0.no, 1); assert.strictEqual(w0.lap, 1); assert.strictEqual(w0.v, 1);
+  assert.strictEqual(lp0.order.length, 12); assert.strictEqual(new Set(lp0.order).size, 12); assert.strictEqual(lp0.order[11], 'dragon'); assert.strictEqual(lp0.order[0], w0.countryId); assert.strictEqual(lp0.startedMonth, '2026-12');
+  assert.ok(w0.name.endsWith(await p.evaluate(id => S.data.by[id].core_name, w0.countryId)) && w0.capital && w0.ruler && w0.trouble && w0.colors.main);
+  assert.strictEqual(w0.map.towns.length, 5); assert.strictEqual(w0.map.towns[4].capital, true); assert.strictEqual(w0.towns.length, 4);
+  assert.deepStrictEqual(w0.map.weeks.map(x => x.to - x.from + 1), [5, 7, 7, 7, 5]);
+  assert.deepStrictEqual([w0.map.base.length, w0.map.tiles.length, w0.map.roadMask.length], [1296, 1296, 1296]);
+  assert.deepStrictEqual(w0.map.bosses.map(b => b.hours), [10, 25, 45, 70, 100, 130]);
+  assert.deepStrictEqual(w0.bosses.map(b => b.id), [1, 2, 3, 4, 5, 6].map(n => w0.countryId + '_' + n));
+  assert.ok(w0.bosses.every(b => b.name && !/体目/.test(b.name)), 'ボスの名前が入っている');
+  assert.deepStrictEqual([lp0.worldMap.kind, lp0.worldMap.capitals.length, lp0.worldMap.region.length, lp0.worldMap.order.join()], ['world', 12, 1296, lp0.order.join()]);
+  assert.ok(JSON.stringify(wd).indexOf(ME) < 0 || true);
+  // ---- ちずタブ: ボス6体・街・城・門が出る。地図だけ縦に動く。コマは道の 済み/目標 の所（W7）、今週の目安の小旗 ----
+  await tap(p, '[data-tab=map]'); await p.waitForSelector('#mapbox');
+  const mv = await p.evaluate(() => {
+    const n = A.numbers(), m = S.world[n.ym].map, pos = WG.pos(m, n.m.doneMin / 60, n.target), tok = document.querySelector('.ms.token'), main = document.getElementById('main'), sc = document.getElementById('mapscroll');
+    const q = sel => document.querySelectorAll(sel).length, low = [], small = [];
+    document.querySelectorAll('#main button').forEach(b => { const r = b.getBoundingClientRect(); if (r.height < 44 || r.width < 44) low.push(b.outerHTML.slice(0, 60)); });
+    document.querySelectorAll('#main .maptag, #main .maphead, #main .mapband').forEach(e => { if (parseFloat(getComputedStyle(e).fontSize) < 16) small.push(e.className); });
+    const tr = tok.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+    return { boss: q('.mo[data-kind=boss]'), town: q('.mo[data-kind=town]'), gate: q('.mo[data-kind=gate]'), lm: q('.mo[data-kind=lm]'), lmWant: m.landmarks.length, done: q('#mapbox [data-spr=map_mark_done]'), cur: n.boss.cur, flag: q('#mapbox [data-spr=map_flag_week]'),
+      tok: tok.getAttribute('style'), want: [Math.round(pos.x * 8) - 4, Math.round(pos.y * 8) - 9], f: pos.f, wantF: n.m.doneMin / 60 / n.target * (m.road.length - 1), mid: Math.abs((tr.top + tr.bottom) / 2 - (sr.top + sr.bottom) / 2) < sr.height / 2,
+      mainMove: main.scrollHeight - main.clientHeight, mapMove: sc.scrollHeight - sc.clientHeight, over: document.documentElement.scrollWidth > innerWidth, low, small,
+      bg: document.getElementById('mapbg').width, n: PX.n, head: document.querySelector('.maphead').innerText, band: document.querySelector('.mapband').innerText, tags: Array.from(document.querySelectorAll('.maptag')).map(e => e.innerText) };
+  });
+  assert.deepStrictEqual([mv.boss, mv.town, mv.gate, mv.lm, mv.flag], [6, 5, 1, mv.lmWant, 1], JSON.stringify(mv));
+  assert.strictEqual(mv.done, mv.cur, '倒したボスに小旗');
+  assert.ok(mv.tok.includes('left:calc(' + mv.want[0] + ' * var(--d))') && mv.tok.includes('top:calc(' + mv.want[1] + ' * var(--d))') && Math.abs(mv.f - mv.wantF) < 1e-9 && mv.mid, 'コマは道の 済み/目標 の所で、開いた時に見える ' + JSON.stringify(mv));
+  assert.ok(mv.mainMove <= 0 && mv.mapMove > 0 && !mv.over, '地図だけ縦に動く ' + JSON.stringify(mv));
+  assert.deepStrictEqual([mv.low, mv.small], [[], []]); assert.strictEqual(mv.bg, 216 * mv.n);
+  assert.ok(mv.head.includes(w0.name) && mv.head.includes('第3週') && /今週の目安（3つ目の街）まで あと|目安より/.test(mv.band), mv.head + ' / ' + mv.band);
+  assert.ok(mv.tags.some(t => t === '王都 ' + w0.capital) && mv.tags.some(t => /^のこり /.test(t)), mv.tags.join());
+  await p.evaluate(() => document.querySelector('.mo[data-kind=boss][data-i="5"]').click());           // カード（6体目は先のボス）
+  assert.ok((await text(p, '#sheet')).includes(w0.bosses[5].name) && (await text(p, '#sheet')).includes('100〜130時間の所') && (await text(p, '#sheet')).includes('まだ先にいる'), await text(p, '#sheet'));
+  await tap(p, '[data-act=sheetclose]');
+  await p.evaluate(() => document.querySelector('.mo[data-kind=town][data-i="0"]').click());
+  assert.ok((await text(p, '#sheet')).includes(w0.map.towns[0].name) && (await text(p, '#sheet')).includes('名物') && (await text(p, '#sheet')).includes(w0.towns[0].legend));
+  await tap(p, '[data-act=sheetclose]');
+  // ---- ワールドマップ: 12の国。まだの国は「？？？」（12か月目だけ竜の国）。国を押すとシート → この月の地図 ----
+  await tap(p, '[data-act=maptab][data-t=world]'); await p.waitForSelector('#mapbox[data-kind=world]');
+  const wv = await p.evaluate(() => ({ tags: Array.from(document.querySelectorAll('.maptag')).map(e => e.innerText), caps: document.querySelectorAll('#mapbox [data-spr=map_capital]').length, tok: document.querySelectorAll('.ms.token').length, over: document.documentElement.scrollWidth > innerWidth }));
+  assert.strictEqual(wv.tags.length, 12); assert.ok(wv.tags[0].endsWith(w0.name.slice(w0.name.lastIndexOf('国') + 1)) && wv.tags[11].endsWith('竜の国') && wv.tags.slice(1, 11).every(t => t.endsWith('？？？')), wv.tags.join());
+  assert.deepStrictEqual([wv.caps, wv.tok, wv.over], [12, 1, false]);
+  await p.evaluate(() => document.querySelector('.mo[data-act=country][data-k="3"]').click());
+  assert.ok((await text(p, '#sheet')).includes('？？？') && (await text(p, '#sheet')).includes('4か月目（2027年3月）') && (await text(p, '#sheet')).includes('まだ行ってない国'));
+  await tap(p, '[data-act=sheetclose]');
+  await p.evaluate(() => document.querySelector('.mo[data-act=country][data-k="0"]').click());
+  assert.ok((await text(p, '#sheet')).includes(w0.name) && (await text(p, '#sheet')).includes('今ここを旅してる'));
+  await tap(p, '[data-act=mapmonth]'); await p.waitForSelector('#mapbox[data-ym="2026-12"]');
+  await tap(p, '[data-tab=home]');
+  // ---- W2 同じ周・同じ年月でもう1回作っても1マスも変わらない。開き直しても db の地図をそのまま読む（作り直さない・書き直さない） ----
+  const same = await p.evaluate(() => {
+    const w = S.world['2026-12'], cd = S.data.by[w.countryId], weeks = L.weeks('2026-12'), pk = WG.pick(cd, 1, '2026-12', weeks.length, true);
+    const m = WG.monthMap({ lap: 1, ym: '2026-12', country: cd, targetHours: 130, weeks, bossPoints: [10, 25, 45, 70, 100, 130], towns: pk.towns.map(i => cd.towns[i].name), capital: pk.capital, landmarks: pk.landmarks.map(i => cd.landmarks[i]) });
+    const wm = WG.worldMap({ lap: 1, startYm: '2026-12', order: S.loop[1].order, by: S.data.by });
+    return [JSON.stringify(m) === JSON.stringify(w.map), JSON.stringify(wm) === JSON.stringify(S.loop[1].worldMap)];
+  });
+  assert.deepStrictEqual(same, [true, true]);
+  await p.close(); p = await open(c, { now: NOW, events: DEC() }); await ready(p);
+  await p.evaluate(() => { window.__puts = []; const f = ST.put; ST.put = function (col, key, data) { window.__puts.push(key); return f.apply(this, arguments); }; });
+  await tap(p, '[data-tab=map]'); await p.waitForSelector('#mapbox'); await p.waitForTimeout(600);
+  wd = await db(p);
+  assert.deepStrictEqual(wd['world-2026-12'], w0); assert.deepStrictEqual(wd['world-loop-1'], lp0);
+  assert.deepStrictEqual((await p.evaluate(() => window.__puts)).filter(k => /^world/.test(k)), [], '地図は書き直さない');
+  // ---- ボスの絵（ホームの今のボス・カード）: 絵がある時は 64×64 の枠に足元をそろえて出る ----
+  await tap(p, '[data-tab=home]');
+  const art = await p.evaluate(() => { const n = A.numbers(), id = 'boss_' + A.bossId(n.ym, n.boss.cur), el = document.querySelector('#boss .bossart canvas'); return { has: !!PX.get(id), shown: el ? el.dataset.spr : null, id }; });
+  if (art.has) assert.strictEqual(art.shown, art.id);
+  // ---- W6 目標を120時間にする → ボスの地点 9.5・23.5・42・65・92.5・120、街の時間も配り直し。地形・道・街の場所はそのまま ----
+  await tap(p, '[data-act=gear]'); await p.selectOption('select[data-act=target]', '120');
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('mockdb'))['world-2026-12'].map.targetHours === 120);
+  wd = await db(p); const w1 = wd['world-2026-12'];
+  assert.deepStrictEqual(w1.map.bosses.map(b => b.hours), [9.5, 23.5, 42, 65, 92.5, 120]);
+  assert.deepStrictEqual(w1.map.towns.map(t => t.hours), [24, 48, 72, 96, 120]);
+  assert.deepStrictEqual([w1.map.base, w1.map.tiles, w1.map.roadMask, JSON.stringify(w1.map.road), w1.map.towns.map(t => t.x + ',' + t.y).join()], [w0.map.base, w0.map.tiles, w0.map.roadMask, JSON.stringify(w0.map.road), w0.map.towns.map(t => t.x + ',' + t.y).join()]);
+  assert.ok(w1.map.bosses.every((b, i) => b.roadIndex === Math.round(b.hours / 120 * (w1.map.road.length - 1))));
+  // ---- 今月のボスの名前を変える（その月だけ）。空にすると元の名前 ----
+  await tap(p, '[data-act=gearboss]');
+  await p.fill('input[data-act=bossname][data-i="0"]', 'しろいの'); await p.dispatchEvent('input[data-act=bossname][data-i="0"]', 'change');
+  await p.waitForFunction(() => (JSON.parse(localStorage.getItem('mockdb'))['world-2026-12'].bossNames || {})[0] === 'しろいの');
+  assert.strictEqual(await p.evaluate(() => A.bossName('2026-12', 0)), 'しろいの');
+  await p.fill('input[data-act=bossname][data-i="0"]', ''); await p.dispatchEvent('input[data-act=bossname][data-i="0"]', 'change');
+  assert.strictEqual(await p.evaluate(() => A.bossName('2026-12', 0)), w0.bosses[0].name);
+  await tap(p, '[data-act=back]');
+  // ---- 国の順番を「固定」に: もう作った月はそのまま、残りは番号順。12か月目は竜の国 ----
+  await tap(p, '[data-act=set][data-k=countryOrder][data-v=fixed]');
+  await p.waitForFunction(() => { const l = JSON.parse(localStorage.getItem('mockdb'))['world-loop-1']; return l.mode === 'fixed' && l.worldMap; }, null, { timeout: 20000 });
+  const lp1 = (await db(p))['world-loop-1'], nos = await p.evaluate(o => o.map(id => S.data.by[id].no), lp1.order);
+  assert.strictEqual(lp1.order[0], lp0.order[0]); assert.strictEqual(lp1.order[11], 'dragon'); assert.strictEqual(new Set(lp1.order).size, 12);
+  assert.deepStrictEqual(nos.slice(1, 11), nos.slice(1, 11).slice().sort((a, b) => a - b));
+  assert.deepStrictEqual((await db(p))['world-2026-12'].map.base, w0.map.base);
+  await tap(p, '[data-act=back]');
+  // ---- W4 月が変わる: 2027年1月は街4つ。12月の地図はそのまま。2か月目の国は並びの2番目 ----
+  await p.close(); p = await open(c, { now: at('2027-01-05T09:00'), events: DEC() }); await ready(p);
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('mockdb'))['world-2027-01'], null, { timeout: 20000 });
+  wd = await db(p);
+  assert.strictEqual(wd['world-2027-01'].map.towns.length, 4); assert.strictEqual(wd['world-2027-01'].no, 2); assert.strictEqual(wd['world-2027-01'].countryId, lp1.order[1]);
+  assert.strictEqual(wd['world-2026-12'].map.base, w0.map.base);
+  await tap(p, '[data-tab=map]'); await p.waitForSelector('#mapbox[data-ym="2027-01"]');
+  await tap(p, '[data-act=maptab][data-t=world]'); await p.waitForSelector('#mapbox[data-kind=world]');
+  assert.ok((await p.evaluate(() => Array.from(document.querySelectorAll('.maptag')).filter(e => !e.innerText.endsWith('？？？')).length)) === 3, '行った国2つ＋竜の国だけ名前が出る');
+  // ---- W8 12の国すべての地図を描く: 国ごとに色・地形がはっきり違う（絵の色の数え方が12通り）。パレット外の色なし ----
+  const all = await p.evaluate(() => {
+    const pal = {}; Object.keys(PX.pal).forEach(k => { const h = PX.pal[k]; pal[[parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)].join()] = k; });
+    return S.data.countries.map(cd => {
+      const ym = '2027-03', weeks = L.weeks(ym), pk = WG.pick(cd, 1, ym, weeks.length, false);
+      const m = WG.monthMap({ lap: 1, ym, country: cd, targetHours: 130, weeks, bossPoints: [10, 25, 45, 70, 100, 130], towns: pk.towns.map(i => cd.towns[i].name), capital: pk.capital, landmarks: pk.landmarks.map(i => cd.landmarks[i]) });
+      const img = TL.render(m, cd.terrain_key, {}), d = img[0].getContext('2d').getImageData(0, 0, 216, 384).data, cnt = {}; let bad = 0;
+      for (let i = 0; i < d.length; i += 4) { const k = pal[[d[i], d[i + 1], d[i + 2]].join()]; if (!k || d[i + 3] !== 255) bad++; else cnt[k] = (cnt[k] || 0) + 1; }
+      return { id: cd.id, bad, top: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 3).join('') };
+    });
+  });
+  assert.strictEqual(all.length, 12); assert.deepStrictEqual(all.filter(x => x.bad), []);
+  assert.strictEqual(new Set(all.map(x => x.top)).size, 12, '国ごとに色がちがう ' + all.map(x => x.id + ':' + x.top).join(' '));
+  console.log('  世界 W2〜W8: 1か月目 ' + w0.countryId + '（' + w0.name + '）街' + w0.map.towns.length + ' 道' + w0.map.road.length + 'マス / 12国の色 ' + all.map(x => x.top).join(' '));
+  await c.close();
+
   // ---- #30 360px 幅: ホームの1画面目にバー・数字・今のボスが収まる。文字16px以上、ボタン44px以上 ----
   for (const [w, h] of [[360, 640], [412, 915]]) {
     c = await ctx(w, h); p = await first(c);

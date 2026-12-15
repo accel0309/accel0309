@@ -416,6 +416,7 @@
     h += '<section class="win gold" id="chk"><h2>給料は合ってる？' + (wm < A.started() ? '<span class="grow"></span><span class="tag">旅立ちの前</span>' : '') + '</h2>';
     if (c.sums.length) h += '<p class="c-orange">読み取りか明細の数字を確かめてね</p>' + c.sums.map(function (x) { return '<p class="sub">　' + x.label + ': 足し算 ' + yen(x.calc) + '・明細 ' + yen(x.slip) + '</p>'; }).join('');
     h += c.ng ? '<p class="c-orange">！ ' + c.ng + 'つズレてるで</p>' : '<p class="c-green">✓ ぜんぶ合ってるで！</p>';
+    if (c.ng) h += md && md.diffChecked ? '<p class="sub">写真と見比べて確かめた ✓</p>' : '<div class="btns one"><button class="btn ghost" data-act="pdiffok">写真と見比べて確かめた</button></div>';
     // 1. 出勤日数
     var w = c.wd;
     if (w.state === 'ok') h += line('✓', 'クエストの日数 ' + days(w.mine) + '＝出勤日数 ' + days(w.slip));
@@ -542,6 +543,7 @@
       case 'pedit': if (v && v.v === 'slip' && S.payslip[v.id]) editSlip(S.payslip[v.id]); return true;
       case 'pzoom': openZoom(); return true;
       case 'zsel': if (v && v.v === 'zoom') { v.i = +b.dataset.i; Z.s = 1; Z.x = Z.y = 0; A.renderAll(); } return true;
+      case 'pdiffok': if (v && v.v === 'slip' && S.payslip[v.id]) { setMonth(S.payslip[v.id].workMonth, 'diffChecked', true); A.settle(); A.renderAll(); } return true;
       case 'pskip': if (v && v.v === 'slip' && S.payslip[v.id]) { setMonth(S.payslip[v.id].workMonth, 'rateSkip', b.dataset.v === '1'); A.settle(); A.renderAll(); } return true;
       case 'fxnext': $('fx').hidden = true; $('fx').innerHTML = ''; return true;
     }

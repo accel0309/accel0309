@@ -28,7 +28,7 @@
   function makeLoop(lap) {
     var fixed = S.settings.countryOrder === 'fixed';
     S.loop[lap] = { v: 1, lap: lap, startedMonth: A.started(), mode: fixed ? 'fixed' : 'random', order: WG.order(D.countries, lap, A.started(), fixed, []), worldMap: null };
-    A.save(ST.keys.loop(lap));
+    A.save(ST.key.loop(lap));
     return S.loop[lap];
   }
   function makeMonth(ym) {
@@ -45,7 +45,7 @@
       landmarks: lms.filter(function (l) { return used[l.name]; }).map(function (l) { return { name: l.name, kind: l.kind, note: l.note }; }),
       bosses: bosses, bossNames: {}, map: map, createdAt: L.wallToIso(S.now)
     };
-    A.save(ST.keys.world(ym));
+    A.save(ST.key.world(ym));
     return S.world[ym];
   }
 
@@ -56,13 +56,19 @@
     if (busy) return busy;
     var cur = A.curYm(), need = [];
     for (var ym = A.started(); ym <= cur; ym = L.addMonths(ym, 1)) if (!S.world[ym]) need.push(ym);
-    if (!need.length) return Promise.resolve(false);
+    var lapNow = A.lapOf(cur), noWorld = !S.loop[lapNow] || !S.loop[lapNow].worldMap;
+    if (!need.length && !noWorld) return Promise.resolve(false);
     S.worldBusy = true;
     busy = A.loadCountries().then(function (ok) {
       if (!ok) return false;
       return need.reduce(function (p, ym) {
-        return p.then(function () { return new Promise(function (done) { setTimeout(function () { try { if (!S.ro && !S.world[ym]) makeMonth(ym); } catch (e) { S.worldErr = true; } done(); }, 0); }); });
-      }, Promise.resolve()).then(function () { return true; });
+        return p.then(function () { return new Promise(function (done) { setTimeout(function () { try { if (!S.ro && !S.world[ym]) makeMonth(ym); } catch (e) { S.worldErr = true; if (window.console) console.error('world', e); } done(); }, 0); }); });
+      }, Promise.resolve()).then(function () {
+        return new Promise(function (done) { setTimeout(function () {             // その周のワールドマップ（まだ無い時・国の順番を変えた時）
+          try { var lp = S.loop[lapNow]; if (!S.ro && lp && !lp.worldMap) { lp.worldMap = WG.worldMap({ lap: lapNow, startYm: A.started(), order: lp.order, by: D.by }); A.save(ST.key.loop(lapNow)); } } catch (e) { S.worldErr = true; if (window.console) console.error('worldmap', e); }
+          done(true);
+        }, 0); });
+      });
     }).then(function (made) {
       busy = null; S.worldBusy = false;
       if (made) { if (A.onWorld) A.onWorld(need); A.settle(); A.renderAll(); }
@@ -72,7 +78,8 @@
     return busy;
   };
   A.on('after', function () {
-    if (S.boot === 'ready' && !S.ro && S.profile && !busy && D.state !== 'error' && !S.world[A.curYm()]) A.ensureWorld();
+    var lp = S.loop[S.boot === 'ready' && S.profile ? A.lapOf(A.curYm()) : 0];
+    if (S.boot === 'ready' && !S.ro && S.profile && !busy && D.state !== 'error' && !S.worldErr && (!S.world[A.curYm()] || !lp || !lp.worldMap)) A.ensureWorld();
     else if (S.boot === 'ready' && !D.countries && !D.loading && D.state !== 'error') A.loadCountries().then(function (ok) { if (ok) A.renderAll(); });
   });
   A.retryWorld = function () { D.state = 'idle'; S.worldErr = false; A.renderAll(); };
@@ -85,7 +92,7 @@
     w.map.targetHours = target;
     w.map.bosses = WG.placeBosses(w.map, pts);
     WG.townHours(target, w.map.towns.length).forEach(function (h, i) { w.map.towns[i].hours = h; });
-    if (JSON.stringify([w.map.targetHours, w.map.bosses]) !== before) A.save(ST.keys.world(ym));
+    if (JSON.stringify([w.map.targetHours, w.map.bosses]) !== before) A.save(ST.key.world(ym));
   };
   /* ---------- 「国の順番」を変えた時: まだ作っていない月だけ、その周でまだ出ていない国から並べ直す ---------- */
   A.reorder = function () {
@@ -95,7 +102,7 @@
     var done = [], ym = A.lapStart(lap);
     for (var k = 0; k < 11; k++, ym = L.addMonths(ym, 1)) { if (S.world[ym]) done.push(S.world[ym].countryId); else break; }
     loop.order = WG.order(D.countries, lap, A.started(), fixed, done); loop.mode = fixed ? 'fixed' : 'random'; loop.worldMap = null;
-    A.save(ST.keys.loop(lap));
+    A.save(ST.key.loop(lap));
   };
   var setSetting = A.setSetting;
   A.setSetting = function (k, v) {
@@ -122,7 +129,7 @@
     var v = String(b.value || '').trim().slice(0, 20), i = +b.dataset.i;
     if (!w.bossNames) w.bossNames = {};
     if (v) w.bossNames[i] = v; else delete w.bossNames[i];
-    A.save(ST.keys.world(w.ym)); A.toast('変えたで');
+    A.save(ST.key.world(w.ym)); A.toast('変えたで');
     return true;
   });
 })();

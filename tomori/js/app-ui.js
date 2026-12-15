@@ -363,6 +363,7 @@
     var s = S.settings, h = '', t, fails = A.failList().length;
     var opt = ''; for (t = 60; t <= 200; t += 5) opt += '<option value="' + t + '"' + (t === s.targetHours ? ' selected' : '') + '>' + t + '時間</option>';
     if (s.targetHours % 5 || s.targetHours < 60 || s.targetHours > 200) opt += '<option value="' + s.targetHours + '" selected>' + s.targetHours + '時間</option>';
+    h += fire('gearname') || '';
     h += setRow('目標時間', '<select data-act="target" aria-label="目標時間">' + opt + '</select>');
     h += setRow('休憩の引き方', tog('breakRule', [['gh8h1h', '1日8時間以上なら1時間引く'], ['none', '引かない']]));
     h += setRow('有給の日の数え方', tog('leaveHours', [['zero', '0時間'], ['planned', 'その日の予定の時間ぶん']]));

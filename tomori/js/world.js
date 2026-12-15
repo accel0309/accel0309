@@ -255,7 +255,7 @@
         if (closed[j]) continue;
         var w = COST[tileAt(t, j)];
         if (nearRiver && nearRiver[j] && !isWater(t.base[j])) w *= 0.5;
-        if (onRoad[j] === 1) w += 200; else if (onRoad[j] === 2) w += 12;
+        if (onRoad[j] === 1) w += 200; else if (onRoad[j] === 2) w += 12; else if (onRoad[j] === 3) w += 30;
         if (x === 0 || y === 0 || x === W - 1 || y === H - 1) w += 4;
         if (g[cur] + w < g[j]) { g[j] = g[cur] + w; came[j] = cur; if (!inOpen[j]) { inOpen[j] = 1; open.push(j); } }
       }
@@ -461,6 +461,55 @@
       for (var dy = -3; dy <= 3; dy++) for (var dx = -3; dx <= 3; dx++) { var x = p[0] + dx, y = p[1] + dy; if (!inside(x, y)) continue; var d = dx * dx + dy * dy, j = idx(x, y); if (d < best[j]) { best[j] = d; out[j] = n; } }
     });
     return out;
+  };
+
+  /* ---------- 9章 ワールドマップ（周ごとに1枚。12の国を1枚に並べる） ---------- */
+  // o: { lap, startYm, order（国id 12個）, by（id → countries.json の1件） }
+  WG.worldMap = function (o) {
+    var seed = 'hm1|world|lap' + o.lap + '|' + o.startYm, r = rng(seed + '|caps'), si = seedInt(seed), k, x, y, j, i, dx, dy;
+    // 王都: 3列×4段を蛇行（下の段は左→右、次の段は右→左…）。マスの真ん中から少しゆらす。12か月目は一番上の段の端
+    var caps = [];
+    for (k = 0; k < 12; k++) {
+      var row = Math.floor(k / 3), col = row % 2 === 0 ? k % 3 : 2 - k % 3;
+      x = Math.round(4 + col * 9 + (r() * 3 - 1.5)); y = Math.round(41.5 - row * 12 + (r() * 5 - 2.5));
+      caps.push([Math.max(3, Math.min(W - 4, x)), Math.max(4, Math.min(H - 5, y))]);
+    }
+    // 国の形: ノイズでゆがめた位置から一番近い王都（縦は0.85倍で比べる）。縁から4マスは海寄り
+    var region = new Int8Array(N), sea = new Uint8Array(N);
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      j = idx(x, y);
+      var wx = x + (fbm(si + 11, x, y, 6) - 0.5) * 7, wy = y + (fbm(si + 23, x, y, 6) - 0.5) * 7, best = 1e9;
+      for (k = 0; k < 12; k++) { var d = (wx - caps[k][0]) * (wx - caps[k][0]) + (wy - caps[k][1]) * (wy - caps[k][1]) * 0.7225; if (d < best) { best = d; region[j] = k; } }
+      sea[j] = Math.min(x, y, W - 1 - x, H - 1 - y) + (fbm(si + 37, x, y, 5) - 0.5) * 6 < 2 ? 1 : 0;
+    }
+    caps.forEach(function (c, k) { for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) { j = idx(c[0] + dx, c[1] + dy); sea[j] = 0; region[j] = k; } });
+    // 国の中: その国の地形を作って、領分だけ切り抜く（巨木は森に、海は湖に）。王都のまわり3×3は地面
+    var base = new Int8Array(N), obj = new Int8Array(N).fill(-1);
+    for (k = 0; k < 12; k++) {
+      var t = terrain(o.by[o.order[k]], seed + '|c' + (k + 1)), ground = T[t.K.ground];
+      for (j = 0; j < N; j++) {
+        if (region[j] !== k) continue;
+        if (sea[j]) { base[j] = T.sea; continue; }
+        base[j] = t.base[j] === T.sea ? T.lake : t.base[j];
+        obj[j] = t.obj[j] === T.big_tree ? T.forest : t.obj[j];
+      }
+      for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) { j = idx(caps[k][0] + dx, caps[k][1] + dy); base[j] = ground; obj[j] = -1; }
+    }
+    // 旅の道: 王都1→2→…→12 を A* でつなぐ（もう道のマスは+30）。水の上は橋
+    var tt = { base: base, obj: obj }, onRoad = new Uint8Array(N), path = [idx(caps[0][0], caps[0][1])], mask = new Uint8Array(N);
+    for (k = 1; k < 12; k++) {
+      var seg = astar(tt, idx(caps[k - 1][0], caps[k - 1][1]), idx(caps[k][0], caps[k][1]), onRoad, null);
+      for (i = 1; i < seg.length; i++) path.push(seg[i]);
+      seg.forEach(function (c) { onRoad[c] = 3; });
+    }
+    for (i = 1; i < path.length; i++) {
+      var a = path[i - 1], b = path[i];
+      for (var dd = 0; dd < 4; dd++) if (b === a + DIR[dd][0] + DIR[dd][1] * W) { mask[a] |= 1 << dd; mask[b] |= 1 << ((dd + 2) % 4); }
+    }
+    path.forEach(function (c) { obj[c] = isWater(base[c]) ? T.bridge : T.road; });
+    var sb = '', st = '', sm = '', sr = '';
+    for (j = 0; j < N; j++) { sb += base[j].toString(36); st += (obj[j] >= 0 ? obj[j] : base[j]).toString(36); sm += mask[j].toString(16); sr += region[j].toString(36); }
+    return { v: 1, kind: 'world', seed: seed, lap: o.lap, w: W, h: H, base: sb, tiles: st, roadMask: sm, road: path.map(function (c) { return [c % W, Math.floor(c / W)]; }), order: o.order.slice(), region: sr, capitals: caps };
   };
 
   /* ---------- 国の並び（parts/countries）。12か月目は必ず dragon。1〜11か月目は季節の重みつきで重複なし ---------- */

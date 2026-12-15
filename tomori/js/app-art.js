@@ -32,6 +32,7 @@
     if (now - tapAt < 2500 && b.querySelector('.say')) { tapAt = 0; S.sheet = { v: 'pal', who: 'pet' }; A.renderAll(); return; }
     if (busy) return;                                                                // 連打は重ねない
     tapAt = now; busy = true;
+    if (A.onPetTap) A.onPetTap();
     var old = b.querySelectorAll('.say, .pmark'), i;
     for (i = 0; i < old.length; i++) old[i].remove();
     var say = document.createElement('span'); say.className = 'say'; say.textContent = VOICE[n.pet]; b.appendChild(say);
