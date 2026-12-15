@@ -25,6 +25,7 @@
     return c;
   }
   A.mapForget = function (ym) { if (ym) delete cache[ym]; else cache = {}; };
+  A.mapState = state;
 
   /* ---------- 画面 ---------- */
   function seg() {

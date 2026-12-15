@@ -7,6 +7,7 @@
   var VOICE = ['コトッ…', 'ピィ！', 'ピコ！', 'クルル♪', 'グルルゥ♪'];           // タップした時の声
   var MARK = [null, 'mark_heart', 'mark_heart', 'mark_note', 'mark_spark'];        // 上に出す小さな印（たまごは無し）
   function has(id) { return !!PX.get(id); }
+  A.petVoice = function (i) { return VOICE[i] || ''; };
   A.heroSpr = function (job) { var id = 'hero_' + L.JOBS[job].id; return has(id) ? id : null; };
   // たまごは、累計45時間を過ぎたら細いひびが入る（もうすぐ生まれる合図）
   A.petSpr = function (stage, xpMin) {

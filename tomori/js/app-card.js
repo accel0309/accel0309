@@ -93,9 +93,8 @@
       var got = A.titleSettle(ms), f = flags();
       if (!got.length) return;
       f.pending = (f.pending || []).concat([{ t: 'titles', ids: got }]);
-      S.progress.seen = A.nowSeen();
       A.save('progress');
-      if (!top()) A.showStart();
+      if (!top() && A.showStart) A.showStart();
     }, 400);
   };
   A.wornTitle = function () { var p = S.progress, t = p && p.wornTitle && TT.by[p.wornTitle]; return t && p.titles[t.id] ? t.name : null; };

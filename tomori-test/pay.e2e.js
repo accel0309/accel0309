@@ -106,10 +106,10 @@ const DEC = { payMonth: '2026-12', payDate: '2026-12-31', cutoff: '2026-11-30', 
   await tap(p, '[data-act=prowdel][data-pg=pay][data-pi="4"]');                           // 0円の「なぞの手当」は消す
   // ---- 保存 → 宝箱が開く（保存の後だけ）→ 明細の詳細。#20 「11月分」締日10/31 → 対象月は10月 ----
   await tap(p, '[data-act=psave]');
-  await p.waitForSelector('#fx:not([hidden])');
-  t = await text(p, '#fx');
+  await p.waitForSelector('#show:not([hidden])'); await p.evaluate(() => A.fxFinish());
+  t = await text(p, '#show');
   assert.ok(t.includes('宝箱が開いた！') && t.includes('207,800円') && t.includes('持ち帰りの金貨'));
-  await tap(p, '[data-act=fxnext]');
+  await tap(p, '[data-act=shownext]');
   await idle(p); await p.waitForFunction(() => S.cal['2026-10'] && S.cal['2026-11']);
   assert.strictEqual(await text(p, '#top h1'), '11月分給与（10月のはたらき）');
   let d = await db(p), s = d['payslip-2026-11'];
@@ -155,7 +155,7 @@ const DEC = { payMonth: '2026-12', payDate: '2026-12-31', cutoff: '2026-11-30', 
   sm = await p.evaluate(() => window.__sample);
   assert.strictEqual(sm.length, 2); assert.strictEqual(sm[1].n, 2); assert.ok(sm[1].prompt.includes('上半分と下半分'));
   assert.ok((await text(p, '#sumband')).includes('✓ 合計はぴったりやで'));
-  await tap(p, '[data-act=psave]'); await p.waitForSelector('#fx:not([hidden])'); await tap(p, '[data-act=fxnext]');
+  await tap(p, '[data-act=psave]'); await p.waitForSelector('#show:not([hidden])'); await p.evaluate(() => A.fxFinish()); await tap(p, '[data-act=shownext]');
   t = await text(p);
   assert.ok(t.includes('1つズレてるで') && t.includes('夜の戦利品 予測より約2,000円多い'), t);
   assert.ok(t.includes('先月と比べて 手取り −15,000円') && t.includes('夜の戦利品（普通残業） −15,000円'));
@@ -178,7 +178,7 @@ const DEC = { payMonth: '2026-12', payDate: '2026-12-31', cutoff: '2026-11-30', 
   sm = await p.evaluate(() => window.__sample);
   assert.strictEqual(sm[sm.length - 1].cache, false);
   await tap(p, '[data-act=psave]'); await tap(p, '[data-act=dyes]');                         // 上書きする
-  await p.waitForSelector('#fx:not([hidden])'); await tap(p, '[data-act=fxnext]');
+  await p.waitForSelector('#show:not([hidden])'); await p.evaluate(() => A.fxFinish()); await tap(p, '[data-act=shownext]');
   d = await db(p);
   assert.deepStrictEqual(d['payslip-2026-12'].photos, ['asset4']);
   assert.deepStrictEqual(await p.evaluate(() => window.__del), ['asset2', 'asset3']);        // 使わなくなった写真は片づける
@@ -202,7 +202,7 @@ const DEC = { payMonth: '2026-12', payDate: '2026-12-31', cutoff: '2026-11-30', 
   assert.strictEqual(await p.evaluate(() => document.querySelector('input[data-pg=pay][data-pi="1"][data-pk=name]').parentNode.querySelector('.fan').textContent), '夜の戦利品');
   await fill(p, 'input[data-pg=pay][data-pi="1"][data-pk=amount]', '5000');
   assert.ok((await text(p, '#sumband')).includes('合計の欄が空やで'));
-  await tap(p, '[data-act=psave]'); await p.waitForSelector('#fx:not([hidden])'); await tap(p, '[data-act=fxnext]');
+  await tap(p, '[data-act=psave]'); await p.waitForSelector('#show:not([hidden])'); await p.evaluate(() => A.fxFinish()); await tap(p, '[data-act=shownext]');
   d = await db(p); s = d['payslip-2026-10'];
   assert.strictEqual(s.workMonth, '2026-09'); assert.strictEqual(s.cutoff, '2026-09-30'); assert.strictEqual(s.payTotal, 105000); assert.strictEqual(s.net, 105000); assert.strictEqual(s.readBy, 'manual');
   assert.deepStrictEqual(s.deduct, []); assert.strictEqual(s.photos.length, 1);

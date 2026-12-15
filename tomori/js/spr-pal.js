@@ -301,4 +301,6 @@
     wear: function (g, c) { g.rect(11, c.sy + 1, 6, 6, 'T').vline(16, c.sy + 1, 6, 't').px(9, c.sy + 5, 'G').px(9, c.sy + 6, 'G').px(9, c.sy + 7, 'g'); },   // 革エプロンと腰の火ばさみ
     front: function (g, c) { if (!c.joy) { g.line(15, c.sy + 2, 10, c.sy - 2, 'x'); return; } var h = c.hand; g.vline(h[0], h[1] - 6, 6, 'x'); g.rect(h[0] - 4, h[1] - 12, 9, 6, 'G').rect(h[0] - 4, h[1] - 8, 9, 2, '1').vline(h[0] - 4, h[1] - 12, 6, 'g'); },
     fx: function (g, c) { if (c.joy) { g.px(29, 4, 'Y').px(30, 9, 'O').px(27, 1, 'Y'); } } });
+  // 物語の人（治める人・住人）も同じ体から作る
+  PX.palKit = { person: person, spark: spark, note: note, HAIR: HAIR };
 })();

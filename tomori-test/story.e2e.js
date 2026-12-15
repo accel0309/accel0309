@@ -36,7 +36,7 @@ function work(ym, hours) {
   async function pages(p, max) {
     const out = [];
     for (let i = 0; i < (max || 60); i++) {
-      const pg = await p.evaluate(() => { const e = document.getElementById('show'); return S.show && e && !e.hidden ? { text: e.querySelector('.showbody').innerText, btn: e.querySelector('[data-act=shownext]').innerText, skip: !!e.querySelector('[data-act=showskip]') } : null; });
+      const pg = await p.evaluate(() => { const e = document.getElementById('show'); if (window.A && A.fxFinish) A.fxFinish(); return S.show && e && !e.hidden ? { text: e.querySelector('.showbody').innerText, btn: e.querySelector('[data-act=shownext]').innerText, skip: !!e.querySelector('[data-act=showskip]') } : null; });
       if (!pg) { await p.waitForTimeout(700); if (await p.evaluate(() => !!S.show)) continue; break; }   // 読んで取れた称号が、少しあとに出ることがある
       out.push(pg); await p.click('[data-act=shownext]'); await p.waitForTimeout(60);
     }
@@ -107,9 +107,9 @@ function work(ym, hours) {
   p = await open(c, '2026-12-24T09:00');
   assert.strictEqual(await p.evaluate(() => S.comp['2026-12'].doneMin), 130 * 60);
   pg = await pages(p);
-  let iE = idx(pg, /を たおした！/), iJ = idx(pg, /が\s*仲間になった！/), iL = pg.findIndex(x => x.btn === '次の国へ');
+  let iE = idx(pg, /とりもどした！/), iJ = idx(pg, /が\s*仲間になった！/), iL = pg.findIndex(x => x.btn === '次の国へ');
   assert.ok(iE >= 0 && iJ > iE && iL > iJ, 'E → 仲間 → 手紙 の順: ' + pg.map(x => x.text.slice(0, 14).replace(/\n/g, ' ') + '[' + x.btn + ']').join(' | '));
-  assert.ok(/灯のかけら を とりもどした/.test(pg[iE].text) && /クリア！/.test(pg[iE].text));
+  assert.ok(/を たおした！/.test(pg[iE].text) && /灯のかけら を とりもどした/.test(pg[iE].text) && /クリア！/.test(pg[iE].text), pg[iE].text);
   assert.ok(pg.every(x => !/[{}]/.test(x.text)), '記号が残っていない');
   pr = await prog(p);
   ['B6', 'E', 'L'].forEach(id => assert.ok(pr.story['2026-12'].includes(id), id));

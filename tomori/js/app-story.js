@@ -20,7 +20,7 @@
       if (!r[2]) throw new Error('countries');
       D.story = r[0]; D.pals = r[1].companions; D.pby = {}; D.pals.forEach(function (c) { D.pby[c.id] = c; });
       D.state = 'ready'; D.loading = null;
-      A.settle(); A.renderAll(); A.showStart();
+      A.settle(); A.renderAll(); if (A.showStart) A.showStart();
       return true;
     }, function () { D.state = 'error'; D.loading = null; A.renderAll(); return false; }));
   };
@@ -71,9 +71,9 @@
       if (got.length) { if (first) out[0].titles = got; else out.push({ t: 'titles', ids: got }); }
       if (out.length) f.pending = (f.pending || []).concat(out);
     }
-    p.seen = A.nowSeen();
+    if (A.seenFix) A.seenFix(); else p.seen = A.nowSeen();
     S.newStory = A.unread() > 0;
-    if (ms && f.pending && f.pending.length) setTimeout(A.showStart, 0);
+    if (ms && A.showStart) setTimeout(A.showStart, 0);
   };
   A.onWorld = function () { if (D.state === 'idle') A.loadTale(); };
 
@@ -320,42 +320,7 @@
     return h + '<div class="btns one"><button class="btn" data-act="bookof" data-ym="' + ym + '">物語</button></div>';
   });
 
-  /* ---------- 「起きたこと」を順に見せる（動きなしの版）。pages: [{html, btn, items, read}] ---------- */
-  function showEl() {
-    var el = $('show');
-    if (!el) { el = document.createElement('div'); el.id = 'show'; el.hidden = true; document.body.appendChild(el); }
-    return el;
-  }
-  function renderShow() {
-    var el = showEl(), sh = S.show;
-    if (!sh) { el.hidden = true; el.innerHTML = ''; return; }
-    var pg = sh.pages[sh.i], last = sh.i === sh.pages.length - 1;
-    el.hidden = false;
-    el.innerHTML = '<div class="showbox">' + (!last && sh.skip ? '<button class="btn ghost skip" data-act="showskip">まとめて ≫</button>' : '') +
-      '<div class="showbody">' + pg.html + '</div><div class="btns one"><button class="btn main" data-act="shownext">' + (pg.btn || (last ? 'とじる' : 'つぎへ')) + '</button></div></div>';
-    el.querySelector('.showbody').scrollTop = 0;
-    if (PX) PX.mount(el);
-  }
-  function consume(pg) {
-    var p = S.progress, f = p && p.flags;
-    if (!f || S.ro) return;
-    (pg.read || []).forEach(function (r) { if (!isRead(r[0], r[1])) readList(r[0]).push(r[1]); });
-    if (pg.items && pg.items.length && f.pending) f.pending = f.pending.filter(function (e) { return pg.items.indexOf(e) < 0; });
-    A.save('progress');
-  }
-  A.showPages = function (pages, skip) { if (!pages || !pages.length) return; S.show = { pages: pages, i: 0, skip: !!skip }; renderShow(); };
-  function showEnd() { S.show = null; renderShow(); S.newStory = A.unread() > 0; if (A.titleSoon) A.titleSoon(); A.renderAll(); setTimeout(A.showStart, 0); }   // 見ている間に増えた分があれば続けて出す
-  A.showStart = function () {
-    var p = S.progress, f = p && p.flags;
-    if (S.show || S.opening || S.ro || S.boot !== 'ready' || !f || !f.pending || !f.pending.length) return;
-    if (window.__nofx) { f.pending = []; A.save('progress'); return; }
-    if (D.state !== 'ready') { if (D.state !== 'error') A.loadTale(); return; }
-    var pages = buildPages(f.pending);
-    if (!pages.length) { f.pending = []; A.save('progress'); return; }
-    S.show = { pages: pages, i: 0, skip: true };
-    renderShow();
-  };
-
+  /* ---------- 「起きたこと」の中身（1枚ずつの止まった版）。順に見せる仕組みと動きは app-fx.js ---------- */
   function h2(t, cls) { return '<h2 class="' + (cls || 'c-gold') + '">' + t + '</h2>'; }
   function para(t, cls) { return '<p' + (cls ? ' class="' + cls + '"' : '') + '>' + t + '</p>'; }
   function palName(id) { var c = D.pby[id]; return c ? c.name : '仲間'; }
@@ -488,21 +453,13 @@
     return pages;
   }
   A.buildPages = buildPages;
+  A.tale = { epTitle: epTitle, rulerLine: rulerLine, nextCountry: nextCountry, vals: vals, palName: palName, paper: paper, months: months, joined: joined, isRead: isRead, readList: readList, lineOf: lineOf,
+    departPage: departPage, enterPage: enterPage, clearPage: clearPage, storyPage: storyPage, letterPage: letterPage, joinPage: joinPage, waitPage: waitPage, rejoinPage: rejoinPage, manyPage: manyPage, titlesPage: titlesPage };
 
   /* ---------- 押した時 ---------- */
   A.on('act', function (act, b) {
-    var sh = S.show, v = top();
+    var v = top();
     switch (act) {
-      case 'shownext':
-        if (!sh) return true;
-        consume(sh.pages[sh.i]);
-        if (sh.i >= sh.pages.length - 1) showEnd(); else { sh.i++; renderShow(); }
-        return true;
-      case 'showskip':
-        if (!sh) return true;
-        while (sh.i < sh.pages.length - 1) { consume(sh.pages[sh.i]); sh.i++; }
-        renderShow();
-        return true;
       case 'bookch': S.bookCh = S.bookCh === b.dataset.k ? null : b.dataset.k; A.renderAll(); return true;
       case 'read': S.sheet = null; A.push({ v: 'read', k: b.dataset.k, id: b.dataset.id }); return true;
       case 'readgo':

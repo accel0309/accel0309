@@ -275,3 +275,87 @@ input.num { width: 116px; min-width: 0; text-align: right; }
 .cdeco { justify-content: center; gap: calc(6 * var(--d)); background: none; min-height: calc(28 * var(--d)); }
 .cfoot { margin-top: auto; font-size: 14px; line-height: 1.5; } .cpet { margin: 0; }
 .set input[type=text] { width: 100%; min-height: 44px; padding: 0 8px; font: inherit; color: var(--white); background: var(--bg); border: var(--d) solid var(--line2); }
+
+/* ---------- 演出（app-fx.js）。動かす量はドット単位、コマ送りは steps()。.fin＝最後の状態（動きを止める） ---------- */
+.showbox { overflow: hidden; }
+.showbody > .scn { display: flex; flex-direction: column; margin: auto 0; }
+.showbody.turn > .scn { animation: turn .3s steps(4) both; }
+@keyframes turn { from { transform: translateX(calc(24 * var(--d))); } to { transform: none; } }
+.showhead { position: absolute; top: 18px; left: 14px; margin: 0; color: var(--gold); z-index: 2; }
+.fxpre, .pre2, .hid { visibility: hidden; }
+.fxgone, .fxoff { display: none !important; }
+h2.msg.fxgone { display: block !important; visibility: hidden; } p.msg.fxgone { display: inline-block !important; visibility: hidden; }
+.fxin { animation: popin .18s steps(3) both; }
+@keyframes popin { from { transform: translateY(calc(4 * var(--d))); } to { transform: none; } }
+.fin .fxin, .fin .scn, .fin .sp, .fin .lvtxt b, .fin .bag, .fin .drop, .fin.quake, .still .showbox *, .still .towncard * { animation: none !important; }
+.stage { position: relative; flex: none; align-self: center; width: calc(192 * var(--d)); max-width: 100%; margin: 4px auto; overflow: hidden; }
+.stage .sp { position: absolute; display: block; line-height: 0; font-style: normal; }
+.sp canvas, .trow canvas { display: block; flex: none; }
+.mistcv { position: absolute; left: 0; top: 0; pointer-events: none; }
+.flash, .wipe { position: absolute; inset: 0; background: var(--white); z-index: 5; pointer-events: none; }
+.wipe.wipeon { animation: wipe .4s steps(8) both; }
+@keyframes wipe { from { transform: scale(0); } to { transform: scale(1); } }
+.confetti { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
+.bname { color: var(--gray); margin: 2px 0 !important; }
+.hpbox { width: calc(120 * var(--d)); max-width: 100%; align-self: center; margin: 0 auto; }
+.fboss.rise { animation: rise .4s steps(4) both; }
+@keyframes rise { from { transform: translateY(100%); } to { transform: none; } }
+.fhero.lunge { animation: lunge .24s steps(3); }
+@keyframes lunge { 50% { transform: translateX(calc(8 * var(--d))); } }
+.fboss.shakex { animation: shakex .24s steps(4); }
+@keyframes shakex { 25% { transform: translateX(calc(-2 * var(--d))); } 75% { transform: translateX(calc(2 * var(--d))); } }
+.dmg { font-size: 20px; }
+.dropin { animation: dropin 1s steps(8) both; }
+@keyframes dropin { from { transform: translateY(calc(-40 * var(--d))); } to { transform: none; } }
+.flagup { animation: flagup .3s steps(3) both; }
+@keyframes flagup { from { transform: translateY(calc(6 * var(--d))); } to { transform: none; } }
+.walkin { animation: walkin 1s steps(8) both; }
+@keyframes walkin { from { transform: translateX(calc(80 * var(--d))); } to { transform: none; } }
+.walkr { animation: walkr .9s steps(6) both; }
+@keyframes walkr { from { transform: translateX(calc(-36 * var(--d))); } to { transform: translateX(calc(36 * var(--d))); } }
+.fin .walkr { transform: translateX(calc(36 * var(--d))); }
+.walkx { animation: walkx 1s steps(8) both; }
+@keyframes walkx { from { transform: translateX(calc(-76 * var(--d))); } to { transform: none; } }
+.walkx2 { animation: walkx2 1.2s steps(12) both; }
+@keyframes walkx2 { from { transform: translateX(calc(-150 * var(--d))); } to { transform: none; } }
+.dots2, .road { height: calc(2 * var(--d)); background: repeating-linear-gradient(90deg, var(--gold) 0 calc(2 * var(--d)), transparent calc(2 * var(--d)) calc(6 * var(--d))); }
+.dots2 { width: calc(84 * var(--d)); animation: grow .9s steps(8) both; }
+.stage .road { left: calc(8 * var(--d)); right: calc(8 * var(--d)); bottom: calc(4 * var(--d)); }
+@keyframes grow { from { width: 0; } }
+.hop1 { animation: hop1 .3s steps(4); }
+@keyframes hop1 { 50% { transform: translateY(calc(-4 * var(--d))); } }
+.hop2 { animation: hop1 .4s steps(4) 2; }
+.sil canvas { filter: brightness(0) invert(1); }
+.lvtxt { font-size: 24px; letter-spacing: 2px; }
+.lvtxt b { display: inline-block; font-weight: normal; animation: hop1 .3s steps(4) both; }
+.coin { visibility: hidden; animation: coinfly 1s steps(12) both; }
+@keyframes coinfly { 0% { visibility: visible; transform: none; } 40%, 55% { visibility: visible; transform: translate(calc(var(--cx) * var(--d)), calc(var(--cy) * -1 * var(--d))); } 99% { visibility: visible; transform: translateY(calc(20 * var(--d))); } 100% { visibility: hidden; } }
+.fin .coin, .fin .rain { display: none; }
+.bag.pop { animation: pop .3s steps(3); }
+@keyframes pop { 50% { transform: scale(1.15); } }
+.turnin { animation: turnin .4s steps(4) both; }
+@keyframes turnin { from { transform: scaleX(-1); } 50% { transform: scaleX(.1); } to { transform: none; } }
+.zzz { color: var(--white); line-height: 1 !important; font-size: 16px; }
+.trow.say { align-items: flex-end; justify-content: center; }
+.trow.say .bubble { align-self: center; }
+.welcome { align-self: center; min-width: 70%; text-align: center; animation: welcome .25s steps(4) both; }
+@keyframes welcome { from { transform: translateY(calc(-30 * var(--d))); } to { transform: none; } }
+.lineup { gap: calc(4 * var(--d)); }
+.rain { visibility: hidden; animation: rain 1.1s steps(11) both; }
+@keyframes rain { 0% { visibility: visible; transform: translateY(calc(-104 * var(--d))); } 99% { visibility: visible; transform: none; } 100% { visibility: hidden; } }
+.squash { animation: squash .15s steps(2); transform-origin: 50% 100%; }
+@keyframes squash { 50% { transform: scaleY(.85); } }
+.drop { animation: drop .4s steps(6) both; }
+@keyframes drop { 0% { transform: translateY(-48px); } 60% { transform: none; } 80% { transform: translateY(-8px); } 100% { transform: none; } }
+.quake { animation: quake .3s steps(4) .6s; }
+@keyframes quake { 25%, 75% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+.chestfx .showbody { text-align: center; } .chestrows { text-align: left; margin: 8px 4px; }
+.bighop { display: inline-block; animation: bighop 3s steps(1) infinite; }
+@keyframes bighop { 0%, 6% { transform: translateY(calc(-4 * var(--d))); } 3% { transform: translateY(calc(-8 * var(--d))); } 9%, 100% { transform: none; } }
+.still .bighop { animation: none; }
+.towncard { position: fixed; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); width: calc(100% - 16px); max-width: 464px; transform: translateX(-50%); z-index: 12; text-align: left; }
+.towncard > .win { margin: 0; animation: up .3s steps(4); }
+.towncard h2 { margin: 0 0 4px; font-size: 18px; } .towncard p { margin: 4px 0; } .towncard .bubble { display: block; }
+.ms.bang { z-index: 3; animation: hop1 .2s steps(2); }
+.vol { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.vol .btn { min-width: 44px; min-height: 44px; padding: 0; } .volnum { min-width: 72px; text-align: center; }

@@ -145,7 +145,7 @@
     var p = S.progress, before = JSON.stringify(p), n = A.numbers();
     p.maxLevel = Math.max(p.maxLevel || 1, n.lvNow);
     p.petStage = Math.max(p.petStage || 0, L.petIdx(n.xpMin));
-    if (A.settleMore) A.settleMore(n); else p.seen = A.nowSeen();
+    if (A.settleMore) A.settleMore(n); else if (A.seenFix) A.seenFix(); else p.seen = A.nowSeen();
     if (JSON.stringify(p) !== before) A.save('progress');
   };
   // G-1 前の月を締める（1回だけ）。届いたかどうかと、その時の目標を覚える
@@ -245,6 +245,7 @@
   };
   async function openSync() {
     var cur = A.curYm(), p = S.progress, last = p && p.lastOpenedAt ? p.lastOpenedAt.slice(0, 7) : cur, past = [], ok = true, ym;
+    if (p && p.lastOpenedAt) S.prevOpen = p.lastOpenedAt;               // 「おかえり」に出す、前に開いた時
     if (last < cur) for (ym = last < A.MIN_YM ? A.MIN_YM : last; ym < cur; ym = L.addMonths(ym, 1)) past.push(ym);
     for (var i = 0; i < past.length && ok; i++) ok = await A.syncMonth(past[i]);
     if (ok) A.closeMonths();                                            // 読み直せた時だけ締める（読めなければ次に開いた時）
@@ -418,7 +419,7 @@
   };
   A.setSetting = function (k, v) {
     S.settings[k] = v; S.settings = ST.settings(S.settings);
-    A.save('settings'); A.recomputeAll(); A.settle();           // 設定を変えたら全部計算し直す（演出なし）
+    A.save('settings'); A.recomputeAll(); S.quiet = true; try { A.settle(); } finally { S.quiet = false; }   // 設定を変えたら全部計算し直す（演出なし）
   };
 
   /* ---------- 立ち上げ ---------- */

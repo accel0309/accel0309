@@ -381,9 +381,9 @@
   function vPhoto() {
     var h = '';
     if (P.mode === 'reading') {
-      h += '<div class="reading"><div class="chestbig">' + A.ic('ic_chest', { k: 4, frame: 0, cls: 'shake' }) + '</div>';
+      h += '<div class="reading"><div class="chestbig">' + (PX.get('spr_chest') ? '<span class="bighop">' + A.ic('spr_chest', { k: 2, anim: 'shake' }) + '</span>' : A.ic('ic_chest', { k: 4, frame: 0, cls: 'shake' })) + '</div>';
       if (P.slow) h += '<p>時間がかかってるで</p><div class="btns"><button class="btn ghost" data-act="pcancel">やめる</button><button class="btn" data-act="pwait">もう少し待つ</button></div>';
-      else h += '<p>' + (P.step === 'up' ? '写真を送ってるで…' : '宝箱を しらべている…') + '</p><p class="sub">5〜60秒くらいかかるで</p>';
+      else h += '<p class="mapwait">' + (P.step === 'up' ? '写真を送ってるで' : '宝箱を しらべている') + '<span class="dots">…</span></p><p class="sub">5〜60秒くらいかかるで</p>';
       return h + '</div>';
     }
     h += '<p>明細の写真（2枚まで）</p><div class="two slots">';
