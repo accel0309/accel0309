@@ -354,20 +354,28 @@
   function findEntry(ym, key) { var m = S.comp[ym], out = null; if (m) m.entries.forEach(function (x) { if (x.key === key) out = x; }); return out; }
 
   /* ---------- 全画面（この端末だけの好み。開いて最初にさわった時に入る） ---------- */
-  var FS = { want: false, bad: false };
-  try { FS.want = localStorage.getItem('tomori-full') === '1'; } catch (e) {}
+  var FS = { want: false, bad: false, why: '', no: false };
+  try { FS.want = localStorage.getItem('tomori-full') === '1'; FS.no = localStorage.getItem('tomori-full-no') === '1'; } catch (e) {}
+  // アプリの中の画面（WebView）で開いているか。ここでは全画面を断られることが多い
+  function inApp() { var ua = navigator.userAgent || ''; return /\bwv\)/.test(ua) || (/Android/.test(ua) && /Version\/\d/.test(ua) && /Chrome\//.test(ua)); }
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   function fsCan() {
     var el = document.documentElement;
     return !!(el.requestFullscreen || el.webkitRequestFullscreen) && document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
   }
-  function fsBad(b) { if (FS.bad === b) return; FS.bad = b; var v = top(); if (v && v.v === 'gear') A.renderAll(); }
+  function fsBad(b, why) {
+    FS.why = b ? why || '' : '';
+    if (FS.no !== b) { FS.no = b; try { localStorage.setItem('tomori-full-no', b ? '1' : '0'); } catch (e) {} }   // 断られた画面では、次から題名の画面を出さない
+    if (FS.bad === b) return;
+    FS.bad = b; var v = top(); if (v && v.v === 'gear') A.renderAll();
+  }
   function fsEnter() {
     if (fsEl()) return;
     var el = document.documentElement, fn = el.requestFullscreen || el.webkitRequestFullscreen, p;
-    if (!fn || !fsCan()) { fsBad(true); return; }
-    try { p = fn.call(el, { navigationUI: 'hide' }); } catch (e) { fsBad(true); return; }
-    if (p && p.then) p.then(function () { fsBad(false); }, function () { fsBad(true); });
+    function code(e) { return e && e.name === 'NotAllowedError' ? '1' : e && e.name === 'TypeError' ? '2' : '3'; }
+    if (!fn || !fsCan()) { fsBad(true, '0'); return; }
+    try { p = fn.call(el, { navigationUI: 'hide' }); } catch (e) { fsBad(true, code(e)); return; }
+    if (p && p.then) p.then(function () { fsBad(false); }, function (e) { fsBad(true, code(e)); });
   }
   function fsExit() {
     var fn = document.exitFullscreen || document.webkitExitFullscreen, p;
@@ -377,11 +385,15 @@
   A.fullState = function () { return { want: FS.want, on: !!fsEl(), can: fsCan(), bad: FS.bad }; };
   function fullHtml() {
     var h = '<span class="toggle"><button data-act="full" data-v="1" aria-pressed="' + FS.want + '">オン</button><button data-act="full" data-v="0" aria-pressed="' + !FS.want + '">オフ</button></span>';
-    if (FS.want) h += '<p class="sub">' + (FS.bad || !fsCan() ? 'この画面では全画面にできないみたい' : '次に開いた時から、題名の画面をさわると全画面で始まるで') + '</p>';
+    if (!FS.want) return h;
+    if (!(FS.bad || FS.no || !fsCan())) return h + '<p class="sub">次に開いた時から、題名の画面をさわると全画面で始まるで</p>';
+    var wv = inApp();                                                                    // しるし: W＝アプリの中 B＝ブラウザ ／ 0＝しくみが無い 1＝断られた 2・3＝ほかの理由
+    h += '<p class="sub">この画面では全画面にできないみたい' + (wv ? '<br>Claudeのアプリの中で開いてるみたい。Chromeで開くと全画面にできるで' : '') +
+      '（しるし ' + (wv ? 'W' : 'B') + (fsCan() ? FS.why || '1' : '0') + '）</p>';
     return h;
   }
   // 題名の画面: 全画面がオンの時、開いて最初に出す。全画面は「押した時」にしか始められないので、ここを入口にする
-  S.gate = FS.want && fsCan();
+  S.gate = FS.want && !FS.no && fsCan();
   function renderGate() {
     var el = $('gate');
     if (!el) return;
@@ -392,7 +404,7 @@
   }
   // 最初のタップで全画面に入る（断られたら、その回はもう頼まない）
   document.addEventListener('click', function (ev) {
-    if (!FS.want || FS.bad || fsEl() || (ev.target.closest && ev.target.closest('[data-act="full"]'))) return;
+    if (!FS.want || FS.bad || FS.no || fsEl() || (ev.target.closest && ev.target.closest('[data-act="full"]'))) return;
     fsEnter();
   }, true);
 
@@ -577,7 +589,8 @@
         A.renderAll(); A.toast('変えたで'); break;
       case 'gate': S.gate = false; renderGate(); A.renderAll(); break;
       case 'full':
-        FS.want = b.dataset.v === '1'; FS.bad = false;
+        FS.want = b.dataset.v === '1'; FS.bad = false; FS.no = false; FS.why = '';
+        try { localStorage.setItem('tomori-full-no', '0'); } catch (e) {}
         try { localStorage.setItem('tomori-full', FS.want ? '1' : '0'); } catch (e) {}
         if (FS.want) fsEnter(); else fsExit();
         A.renderAll(); A.toast('変えたで'); break;

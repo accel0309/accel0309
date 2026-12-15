@@ -115,21 +115,39 @@ const at = s => Date.parse(s + ':00+09:00');
   await p.click('[data-act=full][data-v="1"]');
   await p.waitForFunction(() => A.fullState().bad);
   assert.ok((await text(p)).includes('この画面では全画面にできないみたい'));
+  assert.ok((await text(p)).includes('しるし B2'), 'ブラウザで断られた時のしるし');
   assert.strictEqual(await pressed(p, 1), 'true');
   await p.click('[data-act=back]'); await p.click('#main'); await p.click('header');
   assert.strictEqual(await p.evaluate(() => window.__fsCalls), 1, '断られたら、その回はもう頼まない');
   await p.close();
-  p = await open(c, null, ';window.__fsCalls=0;Element.prototype.requestFullscreen=function(){window.__fsCalls++;return Promise.reject(new TypeError("no"));};');
-  assert.strictEqual(await gate(p), true);
-  await ready(p);
-  await p.click('.gatebtn');
-  await p.waitForFunction(() => A.fullState().bad);
-  assert.strictEqual(await gate(p), false, '断られても題名の画面は閉じて、ふつうに使える');
+  // 断られた画面では、次から題名の画面を出さず、さわっても頼まない。歯車でもう一度オンにした時だけ頼み直す
+  p = await open(c, null, ';window.__fsCalls=0;Element.prototype.requestFullscreen=function(){window.__fsCalls++;return Promise.reject(new DOMException("no","NotAllowedError"));};');
+  assert.strictEqual(await gate(p), false, '断られた画面では題名の画面を出さない');
+  await p.click('#main'); await p.click('header');
+  assert.strictEqual(await p.evaluate(() => window.__fsCalls), 0);
   await p.click('[data-act=gear]');
   assert.ok((await text(p)).includes('この画面では全画面にできないみたい'));
-  await p.close();
-  /* ---- 全画面のしくみが無い画面 ---- */
+  await p.click('[data-act=full][data-v="1"]');
+  await p.waitForFunction(() => window.__fsCalls === 1 && A.fullState().bad);
+  assert.ok((await text(p)).includes('しるし B1'));
+  assert.ok(!(await text(p)).includes('Claudeのアプリ'));
+  await p.close(); await c.close();
+  /* ---- アプリの中の画面（WebView）: Chrome で開くように案内する ---- */
+  c = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625,
+    userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 8a Build/TEST; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36' });
   p = await open(c, null, ';Object.defineProperty(Document.prototype,"fullscreenEnabled",{get:function(){return false;}});');
+  await p.click('[data-act=gear]');
+  assert.ok(!(await text(p)).includes('できないみたい'), 'オフの間は何も言わない');
+  await p.click('[data-act=full][data-v="1"]');
+  await p.waitForFunction(() => A.fullState().bad);
+  let tw = await text(p);
+  assert.ok(tw.includes('この画面では全画面にできないみたい') && tw.includes('Claudeのアプリの中で開いてるみたい。Chromeで開くと全画面にできるで') && tw.includes('しるし W0'));
+  assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '横にはみ出さない');
+  await p.close(); await c.close();
+  c = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625 });
+  await (await c.newPage()).close();
+  /* ---- 全画面のしくみが無い画面 ---- */
+  p = await open(c, null, ';try{localStorage.setItem("tomori-full","1")}catch(e){};Object.defineProperty(Document.prototype,"fullscreenEnabled",{get:function(){return false;}});');
   st = await fs(p);
   assert.ok(st.want && !st.can);
   assert.strictEqual(await gate(p), false, '全画面にできない画面では題名の画面を出さない');
