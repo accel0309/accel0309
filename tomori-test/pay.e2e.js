@@ -33,7 +33,7 @@ const DEC = { payMonth: '2026-12', payDate: '2026-12-31', cutoff: '2026-11-30', 
     const page = await c.newPage();
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|Failed to load resource/.test(m.text())) errors.push(m.text()); });
-    await page.addInitScript('window.__opt=' + JSON.stringify(opt) + ';' + srv.MOCK);
+    await page.addInitScript('window.__opt=' + JSON.stringify(opt) + ';window.__nofx=' + (opt.fx ? 'false' : 'true') + ';' + srv.MOCK);
     await page.goto(server.url);
     return page;
   }

@@ -10,7 +10,7 @@ const EV = [ev('d1', '出勤', '2026-12-01T10:00', '2026-12-01T18:00'), ev('d2',
   { id: 'a1', summary: '休み', start: { date: '2026-12-28' }, end: { date: '2026-12-29' } }, ev('d7', ME + '｜外部訪問', '2026-12-28T18:30', '2026-12-28T20:30')];
 (async () => {
   const server = await srv.start(), browser = await chromium.launch(), c = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: +(process.env.DSF || (W === 360 ? 3 : 2.625)) }), p = await c.newPage();
-  await p.addInitScript('window.__opt=' + JSON.stringify({ now: Date.parse('2026-12-14T09:00:00+09:00'), events: EV }) + ';' + srv.MOCK);
+  await p.addInitScript('window.__opt=' + JSON.stringify({ now: Date.parse('2026-12-14T09:00:00+09:00'), events: EV }) + ';window.__nofx=' + (process.env.FX ? 'false' : 'true') + ';' + srv.MOCK);
   await p.goto(server.url); await p.waitForSelector('[data-act=start]'); await p.waitForTimeout(400);
   const snap = async n => { await p.waitForTimeout(250); await p.screenshot({ path: path.join(out, n + '-' + W + '.png'), scale: process.env.REAL ? 'device' : 'css' }); };   // REAL=1 で実ピクセルのまま撮る（にじみを見る用）
   await snap('0start'); await p.click('[data-act=start]');

@@ -78,7 +78,10 @@
       return mem;
     }
 
+    var blocked = false;                     // 前の月がまだ締まっていない間は、次の月の話を出さない（E_miss → L → ふりかえり → 新しい国 の順を守る）
     months.forEach(function (m, mi) {
+      if (blocked) return;
+      if (mi < months.length - 1 && !m.closed) blocked = true;
       var ym = m.ym, pts = SY.points(m), tMin = Math.round(m.target * 60);
       // P（初めての月は、その前に START）
       if (mi === 0 && !has('x', 'START')) { list('x').push('START'); out.push({ t: 'ep', ym: 'x', id: 'START' }); }

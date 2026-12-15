@@ -240,6 +240,10 @@
   };
   // 開いた時: 新しい月なら、先に「前に開いた月〜先月」を読み直してから前の月を締める。そのあと今月と来月
   A.openSync = async function () {
+    S.opening = (S.opening || 0) + 1;                                   // 読み終わるまで「起きたこと」は出さない（1回にまとめて、順番どおりに出すため）
+    try { return await openSync(); } finally { S.opening--; if (!S.opening && A.showStart) A.showStart(); }
+  };
+  async function openSync() {
     var cur = A.curYm(), p = S.progress, last = p && p.lastOpenedAt ? p.lastOpenedAt.slice(0, 7) : cur, past = [], ok = true, ym;
     if (last < cur) for (ym = last < A.MIN_YM ? A.MIN_YM : last; ym < cur; ym = L.addMonths(ym, 1)) past.push(ym);
     for (var i = 0; i < past.length && ok; i++) ok = await A.syncMonth(past[i]);
@@ -252,7 +256,7 @@
       p.lastOpenedAt = L.wallToIso(S.now); A.save('progress');
     }
     return ok && ok2;
-  };
+  }
 
   /* ---------- カレンダーへ書き戻す（E-2）: 自分の予定だけ・その1回分だけ・通知なし・説明欄はさわらない ---------- */
   function calEvent(ym, id) { var evs = (S.cal[ym] && S.cal[ym].events) || []; for (var i = 0; i < evs.length; i++) if (evs[i].id === id) return evs[i]; return null; }

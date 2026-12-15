@@ -178,7 +178,7 @@
   function fmtDay(d) { return d ? L.fmtDate(d) : ''; }
   A.on('title', function (v) { return v.v === 'titles' ? '称号' : v.v === 'card' ? '冒険者カード' : ''; });
   function vTitles(v) {
-    var p = S.progress, h = '<p class="band">称号 ' + A.titleCount() + ' / ' + TT.list.length + (v.pick ? '　カードにつける称号を選んでな' : '') + '</p>';
+    var p = S.progress, h = '<p class="band">称号 ' + A.titleCount() + ' / ' + TT.list.length + (v.pick ? '　つけるのを選んでな' : '') + '</p>';
     TT.kinds.forEach(function (k) {
       var list = TT.list.filter(function (t) { return t.kind === k.id; }), have = list.filter(function (t) { return p.titles[t.id]; }).length;
       h += '<h3 class="thead"><span>─ ' + k.name + ' ─</span><span class="sub">' + have + '/' + list.length + '</span></h3>';

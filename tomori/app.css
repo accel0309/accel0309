@@ -271,7 +271,7 @@ input.num { width: 116px; min-width: 0; text-align: right; }
 .recs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; } .rec { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; min-width: 0; line-height: 24px; white-space: nowrap; }
 .rec .sub { overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .cpals { flex-direction: column; align-items: stretch; gap: 2px; background: none; } .cpals .row { display: flex; } .cpals .row .grow { flex: 1; }
-.faces { display: grid; grid-template-columns: repeat(12, calc(16 * var(--d))); justify-content: space-between; gap: 2px 0; } canvas.face { display: block; }
+.faces { display: grid; grid-template-columns: repeat(8, calc(16 * var(--d))); justify-content: space-between; gap: 2px 0; } canvas.face { display: block; }
 .cdeco { justify-content: center; gap: calc(6 * var(--d)); background: none; min-height: calc(28 * var(--d)); }
 .cfoot { margin-top: auto; font-size: 14px; line-height: 1.5; } .cpet { margin: 0; }
 .set input[type=text] { width: 100%; min-height: 44px; padding: 0 8px; font: inherit; color: var(--white); background: var(--bg); border: var(--d) solid var(--line2); }

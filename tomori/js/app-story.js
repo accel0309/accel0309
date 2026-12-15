@@ -123,9 +123,10 @@
     if (!ep) return null;
     var w = ym === 'x' ? null : S.world[ym], cd = w ? S.data.by[w.countryId] : null;
     var head = id === 'P' && w && w.lap >= 2 && cd && cd.second_round ? cd.second_round : null;
-    return { title: ep.title || '', paras: SY.paras(ep, vals(ym, id), A.numbers().pet === 0, head) };
+    var v = vals(ym, id);
+    return { title: SY.fill(ep.title || '', v), paras: SY.paras(ep, v, A.numbers().pet === 0, head) };
   };
-  function epTitle(ym, id) { var ep = epData(ym, id); return ep && ep.title ? ep.title : ''; }
+  function epTitle(ym, id) { var ep = epData(ym, id); return ep && ep.title ? SY.fill(ep.title, vals(ym, id)) : ''; }
   // E の本文のうち、治める人の会話の段落（{王} が出た段か、そのすぐ後の「」の段）
   function rulerLine(ym) {
     var ep = epData(ym, 'E'), w = S.world[ym];
@@ -343,10 +344,10 @@
     A.save('progress');
   }
   A.showPages = function (pages, skip) { if (!pages || !pages.length) return; S.show = { pages: pages, i: 0, skip: !!skip }; renderShow(); };
-  function showEnd() { S.show = null; renderShow(); S.newStory = A.unread() > 0; if (A.titleSoon) A.titleSoon(); A.renderAll(); }
+  function showEnd() { S.show = null; renderShow(); S.newStory = A.unread() > 0; if (A.titleSoon) A.titleSoon(); A.renderAll(); setTimeout(A.showStart, 0); }   // 見ている間に増えた分があれば続けて出す
   A.showStart = function () {
     var p = S.progress, f = p && p.flags;
-    if (S.show || S.ro || S.boot !== 'ready' || !f || !f.pending || !f.pending.length) return;
+    if (S.show || S.opening || S.ro || S.boot !== 'ready' || !f || !f.pending || !f.pending.length) return;
     if (window.__nofx) { f.pending = []; A.save('progress'); return; }
     if (D.state !== 'ready') { if (D.state !== 'error') A.loadTale(); return; }
     var pages = buildPages(f.pending);
