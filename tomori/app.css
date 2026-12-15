@@ -359,3 +359,11 @@ h2.msg.fxgone { display: block !important; visibility: hidden; } p.msg.fxgone { 
 .ms.bang { z-index: 3; animation: hop1 .2s steps(2); }
 .vol { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .vol .btn { min-width: 44px; min-height: 44px; padding: 0; } .volnum { min-width: 72px; text-align: center; }
+/* 題名の画面（全画面がオンの時、開いて最初に出る。さわると全画面で始まる） */
+#gate { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; background: var(--bg); }
+.gatebtn { width: 100%; max-width: 480px; height: 100%; border: 0; padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); background: var(--stars, none); background-color: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+.gatebtn img { display: block; width: min(80vw, 288px); height: auto; aspect-ratio: 1; image-rendering: pixelated; }
+.gatebtn .gt { font-size: 32px; line-height: 1.25; color: var(--gold); }
+.gatebtn .gs { color: var(--white); animation: gateblink 1.2s steps(2, start) infinite; }
+@keyframes gateblink { 50% { visibility: hidden; } }
+.still .gatebtn .gs { animation: none; }

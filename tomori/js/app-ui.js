@@ -353,6 +353,49 @@
   }
   function findEntry(ym, key) { var m = S.comp[ym], out = null; if (m) m.entries.forEach(function (x) { if (x.key === key) out = x; }); return out; }
 
+  /* ---------- 全画面（この端末だけの好み。開いて最初にさわった時に入る） ---------- */
+  var FS = { want: false, bad: false };
+  try { FS.want = localStorage.getItem('tomori-full') === '1'; } catch (e) {}
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsCan() {
+    var el = document.documentElement;
+    return !!(el.requestFullscreen || el.webkitRequestFullscreen) && document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
+  }
+  function fsBad(b) { if (FS.bad === b) return; FS.bad = b; var v = top(); if (v && v.v === 'gear') A.renderAll(); }
+  function fsEnter() {
+    if (fsEl()) return;
+    var el = document.documentElement, fn = el.requestFullscreen || el.webkitRequestFullscreen, p;
+    if (!fn || !fsCan()) { fsBad(true); return; }
+    try { p = fn.call(el, { navigationUI: 'hide' }); } catch (e) { fsBad(true); return; }
+    if (p && p.then) p.then(function () { fsBad(false); }, function () { fsBad(true); });
+  }
+  function fsExit() {
+    var fn = document.exitFullscreen || document.webkitExitFullscreen, p;
+    if (!fsEl() || !fn) return;
+    try { p = fn.call(document); if (p && p.then) p.then(null, function () {}); } catch (e) {}
+  }
+  A.fullState = function () { return { want: FS.want, on: !!fsEl(), can: fsCan(), bad: FS.bad }; };
+  function fullHtml() {
+    var h = '<span class="toggle"><button data-act="full" data-v="1" aria-pressed="' + FS.want + '">オン</button><button data-act="full" data-v="0" aria-pressed="' + !FS.want + '">オフ</button></span>';
+    if (FS.want) h += '<p class="sub">' + (FS.bad || !fsCan() ? 'この画面では全画面にできないみたい' : '次に開いた時から、題名の画面をさわると全画面で始まるで') + '</p>';
+    return h;
+  }
+  // 題名の画面: 全画面がオンの時、開いて最初に出す。全画面は「押した時」にしか始められないので、ここを入口にする
+  S.gate = FS.want && fsCan();
+  function renderGate() {
+    var el = $('gate');
+    if (!el) return;
+    if (!S.gate) { el.hidden = true; el.innerHTML = ''; return; }
+    el.innerHTML = '<button class="gatebtn" data-act="gate"><img src="title.png" alt="" width="288" height="288">' +
+      '<span class="gt">灯竜トモリと<br>十二の灯</span><span class="gs">さわって はじめる</span></button>';
+    el.hidden = false;
+  }
+  // 最初のタップで全画面に入る（断られたら、その回はもう頼まない）
+  document.addEventListener('click', function (ev) {
+    if (!FS.want || FS.bad || fsEl() || (ev.target.closest && ev.target.closest('[data-act="full"]'))) return;
+    fsEnter();
+  }, true);
+
   /* ---------- 設定 ---------- */
   function tog(key, opts) {
     var cur = S.settings[key];
@@ -374,6 +417,7 @@
     h += setRow('BGM', tog('bgm', [['true', 'オン'], ['false', 'オフ']]) + (A.volHtml ? A.volHtml('bgm') : ''));
     h += setRow('効果音', tog('se', [['true', 'オン'], ['false', 'オフ']]) + (A.volHtml ? A.volHtml('se') : ''));
     h += setRow('動きを減らす', tog('reduceMotion', [['auto', '端末に従う'], ['on', '減らす'], ['off', '減らさない']]));
+    h += setRow('全画面', fullHtml());
     h += setRow('物語をAIで磨く', tog('storyAI', [['true', 'オン'], ['false', 'オフ']]));
     var ig = [];
     Object.keys(S.ignore.series).forEach(function (id) { ig.push(['series', id, typeof S.ignore.series[id] === 'string' ? S.ignore.series[id] + '（くり返し）' : 'くり返しの予定']); });
@@ -531,6 +575,12 @@
         var v = b.dataset.v; A.setSetting(b.dataset.k, v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : v);
         if (A.onSetting) A.onSetting(b.dataset.k);
         A.renderAll(); A.toast('変えたで'); break;
+      case 'gate': S.gate = false; renderGate(); A.renderAll(); break;
+      case 'full':
+        FS.want = b.dataset.v === '1'; FS.bad = false;
+        try { localStorage.setItem('tomori-full', FS.want ? '1' : '0'); } catch (e) {}
+        if (FS.want) fsEnter(); else fsExit();
+        A.renderAll(); A.toast('変えたで'); break;
       case 'unignore': A.unignore(b.dataset.type, b.dataset.id).then(function () { A.toast('外したで'); }); break;
     }
   });
@@ -568,7 +618,7 @@
     PX.mount(document);
   }
   A.init = function () {
-    fit();
+    fit(); renderGate();
     if (window.PX) { PX.start(); window.addEventListener('resize', fit); }
     try { var t = localStorage.getItem('tomori-tab'); if (t && TABS.some(function (x) { return x[0] === t; })) S.tab = t; } catch (e) {}
     setInterval(A.tick, 30000);

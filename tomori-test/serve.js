@@ -1,7 +1,7 @@
 // テスト用の小さなサーバーと、Claude の中の機能の代わり（見本は作り物だけ。本当の名前・予定は使わない）
 const http = require('http'), fs = require('fs'), path = require('path');
 const APP = path.join(__dirname, '..', 'tomori');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png' };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 exports.CAL = 'test-cal@group.calendar.google.com';
 exports.ME = 'じぶん';

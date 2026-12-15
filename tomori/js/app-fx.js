@@ -233,7 +233,7 @@
   };
   A.showStart = function () {
     var pr = S.progress, f = pr && pr.flags;
-    if (S.show || S.walk || S.opening || S.ro || S.boot !== 'ready' || !f || !pr.seen || A.top() || S.sheet) return;
+    if (S.gate || S.show || S.walk || S.opening || S.ro || S.boot !== 'ready' || !f || !pr.seen || A.top() || S.sheet) return;
     if (window.__nofx) { if (f.pending && f.pending.length) { f.pending = []; A.save('progress'); } return; }
     var D = S.tale;
     if (D.state !== 'ready') { if (D.state !== 'error') A.loadTale(); return; }
@@ -712,7 +712,7 @@
   }
   function walkStart() {
     var box = $('mapbox'), pr = S.progress, s = pr && pr.seen;
-    if (S.walk || S.show || !box || box.dataset.kind === 'world' || S.ro || !s || A.top() || S.sheet || S.tab !== 'map' || S.mapTab !== 'land' || S.boot !== 'ready' || !A.mapState || !WG) return;
+    if (S.gate || S.walk || S.show || !box || box.dataset.kind === 'world' || S.ro || !s || A.top() || S.sheet || S.tab !== 'map' || S.mapTab !== 'land' || S.boot !== 'ready' || !A.mapState || !WG) return;
     var ym = box.dataset.ym;
     if (ym !== A.curYm() || s.month !== ym) return;
     var st = A.mapState(ym), to = Math.min(st.done, st.target), from = Math.min(s.mapPosH || 0, to), token = box.querySelector('.ms.token'), sc = $('mapscroll');
